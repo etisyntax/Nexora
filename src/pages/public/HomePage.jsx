@@ -1,7 +1,5 @@
-import { Link, Navigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { Button, StatusPill } from '../../components/ui/Primitives';
-import { useAuth } from '../../context/AuthContext';
-import { getDashboardPathForRole } from '../../lib/supabase';
 
 const SERVICES = [
   {
@@ -62,12 +60,6 @@ const TIMELINE = [
 ];
 
 export function HomePage() {
-  const { isAuthenticated, isActive, role, loading } = useAuth();
-
-  if (!loading && isAuthenticated && isActive && role) {
-    return <Navigate to={getDashboardPathForRole(role)} replace />;
-  }
-
   return (
     <div>
       {/* Hero with Browser-Framed Portal Preview */}
