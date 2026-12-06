@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Button, Card, DataTable, StatusPill } from '../../components/ui/Primitives';
 import { useAuth } from '../../context/AuthContext';
 import { supabase } from '../../lib/supabase';
@@ -23,7 +24,9 @@ export function AdminInvoicesPage() {
     const [invRes, cliRes, prjRes] = await Promise.all([
       supabase
         .from('invoices_with_current_status')
-        .select('id, invoice_number, amount_due, is_archived, effective_status, profiles!invoices_client_id_fkey(full_name)')
+        .select(
+          'id, invoice_number, amount_due, is_archived, effective_status, profiles!invoices_client_id_fkey(full_name)'
+        )
         .order('created_at', { ascending: false }),
       supabase.from('profiles').select('id, full_name').eq('role', 'client'),
       supabase.from('projects').select('id, title, client_id').eq('is_archived', false),
@@ -61,7 +64,19 @@ export function AdminInvoicesPage() {
     setErrorMsg('');
     setStatusMsg('');
 
-    const totalAmount = items.reduce((sum, item) => sum + Number(item.line_total), 0);
+    const finalItems = [...items];
+    if (lineItem.trim() && Number(price) > 0) {
+      const qtyNum = Math.max(1, Number(qty) || 1);
+      const priceNum = Number(price);
+      finalItems.push({
+        description: lineItem.trim(),
+        qty: qtyNum,
+        unit_price: priceNum,
+        line_total: qtyNum * priceNum,
+      });
+    }
+
+    const totalAmount = finalItems.reduce((sum, item) => sum + Number(item.line_total), 0);
     if (totalAmount <= 0) {
       setErrorMsg('Add at least one line item with a positive price.');
       return;
@@ -74,7 +89,7 @@ export function AdminInvoicesPage() {
       amount_due: totalAmount,
       amount_paid: 0,
       due_date: dueDate,
-      line_items: items,
+      line_items: finalItems,
     });
 
     if (error) {
@@ -83,6 +98,9 @@ export function AdminInvoicesPage() {
     }
 
     setItems([]);
+    setLineItem('');
+    setQty('1');
+    setPrice('');
     setDueDate('');
     setStatusMsg('Invoice created.');
     await loadData();
@@ -113,7 +131,11 @@ export function AdminInvoicesPage() {
           { key: 'num', label: 'Invoice', render: (i) => i.invoice_number },
           { key: 'client', label: 'Client', render: (i) => i.profiles?.full_name || '—' },
           { key: 'total', label: 'Total', render: (i) => formatNaira(i.amount_due) },
-          { key: 'status', label: 'Status', render: (i) => <StatusPill status={i.effective_status} /> },
+          {
+            key: 'status',
+            label: 'Status',
+            render: (i) => <StatusPill status={i.effective_status} />,
+          },
           {
             key: 'actions',
             label: '',
@@ -130,6 +152,18 @@ export function AdminInvoicesPage() {
 
       <Card className="nx-stack-md" style={{ maxWidth: 680 }}>
         <h2 className="nx-card-title">Create invoice</h2>
+
+        {clients.length === 0 || projects.length === 0 ? (
+          <div className="nx-alert nx-alert-error">
+            You need at least one registered client and an active project before issuing an
+            invoice. Review incoming briefs in{' '}
+            <Link to="/admin/requests" style={{ fontWeight: 700, textDecoration: 'underline' }}>
+              Project Requests
+            </Link>{' '}
+            first.
+          </div>
+        ) : null}
+
         {errorMsg && <div className="nx-alert nx-alert-error">{errorMsg}</div>}
         {statusMsg && <div className="nx-alert nx-alert-success">{statusMsg}</div>}
 
@@ -144,12 +178,16 @@ export function AdminInvoicesPage() {
                 className="nx-select"
                 value={clientId}
                 onChange={(e) => {
-                  setClientId(e.target.value);
-                  setProjectId('');
+                  const nextClientId = e.target.value;
+                  setClientId(nextClientId);
+                  const matchingProjects = projects.filter((p) => p.client_id === nextClientId);
+                  setProjectId(matchingProjects.length === 1 ? matchingProjects[0].id : '');
                 }}
                 required
               >
-                <option value="">Select client</option>
+                <option value="">
+                  {clients.length === 0 ? 'No clients available' : 'Select client'}
+                </option>
                 {clients.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.full_name}
@@ -169,7 +207,9 @@ export function AdminInvoicesPage() {
                 onChange={(e) => setProjectId(e.target.value)}
                 required
               >
-                <option value="">Select project</option>
+                <option value="">
+                  {clientProjects.length === 0 ? 'No projects for client' : 'Select project'}
+                </option>
                 {clientProjects.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.title}
@@ -202,6 +242,7 @@ export function AdminInvoicesPage() {
                 id="inv-item"
                 type="text"
                 className="nx-input"
+                placeholder="e.g. Milestone 1 Deposit"
                 value={lineItem}
                 onChange={(e) => setLineItem(e.target.value)}
               />
@@ -221,7 +262,7 @@ export function AdminInvoicesPage() {
             </div>
             <div className="nx-field">
               <label className="nx-label" htmlFor="inv-price">
-                Price
+                Price (₦)
               </label>
               <input
                 id="inv-price"
@@ -229,6 +270,7 @@ export function AdminInvoicesPage() {
                 min="0"
                 step="0.01"
                 className="nx-input"
+                placeholder="450000"
                 value={price}
                 onChange={(e) => setPrice(e.target.value)}
               />
@@ -237,7 +279,7 @@ export function AdminInvoicesPage() {
 
           <div>
             <Button type="button" variant="secondary" size="sm" onClick={handleAddLine}>
-              Add line
+              + Add another line
             </Button>
           </div>
 
