@@ -10,6 +10,7 @@ export function EmployeeDashboard() {
   const [projects, setProjects] = useState([]);
   const [inquiriesCount, setInquiriesCount] = useState(0);
   const [announcements, setAnnouncements] = useState([]);
+  const [expandedId, setExpandedId] = useState(null);
 
   useEffect(() => {
     if (!user?.id) return;
@@ -28,7 +29,7 @@ export function EmployeeDashboard() {
         .eq('status', 'new'),
       supabase
         .from('announcements')
-        .select('id, title, created_at')
+        .select('*')
         .order('created_at', { ascending: false })
         .limit(5),
     ]).then(([pRes, iRes, aRes]) => {
@@ -184,19 +185,62 @@ export function EmployeeDashboard() {
             </div>
           ) : (
             <div className="nx-stack-sm">
-              {announcements.map((a) => (
-                <div
-                  key={a.id}
-                  style={{
-                    padding: '10px 12px',
-                    borderRadius: 8,
-                    border: '1px solid var(--nx-border)',
-                  }}
-                >
-                  <strong style={{ fontSize: '0.92rem' }}>{a.title}</strong>
-                  <div className="nx-small">{formatDate(a.created_at)}</div>
-                </div>
-              ))}
+              {announcements.map((a) => {
+                const isOpen = expandedId === a.id;
+                const fullText = a.body || a.content || a.message || a.description || '';
+
+                return (
+                  <button
+                    key={a.id}
+                    type="button"
+                    onClick={() => setExpandedId(isOpen ? null : a.id)}
+                    aria-expanded={isOpen}
+                    style={{
+                      width: '100%',
+                      textAlign: 'left',
+                      padding: '12px 14px',
+                      borderRadius: 8,
+                      border: isOpen
+                        ? '1px solid var(--nx-primary)'
+                        : '1px solid var(--nx-border)',
+                      background: isOpen ? 'var(--nx-surface-subtle)' : 'var(--nx-surface)',
+                      cursor: 'pointer',
+                      fontFamily: 'inherit',
+                      transition: 'background 0.15s ease, border-color 0.15s ease',
+                    }}
+                  >
+                    <div className="nx-row-between">
+                      <strong style={{ fontSize: '0.94rem', color: 'var(--nx-text)' }}>
+                        {a.title}
+                      </strong>
+                      <span
+                        className="nx-small"
+                        style={{ color: 'var(--nx-primary)', fontWeight: 600 }}
+                      >
+                        {isOpen ? 'Hide' : 'Read full'}
+                      </span>
+                    </div>
+                    <div className="nx-small" style={{ marginTop: 2 }}>
+                      {formatDate(a.created_at)}
+                    </div>
+                    {isOpen && (
+                      <p
+                        style={{
+                          margin: '10px 0 0',
+                          paddingTop: 10,
+                          borderTop: '1px solid var(--nx-border)',
+                          fontSize: '0.9rem',
+                          lineHeight: 1.55,
+                          color: 'var(--nx-text)',
+                          whiteSpace: 'pre-wrap',
+                        }}
+                      >
+                        {fullText || 'No additional details provided for this announcement.'}
+                      </p>
+                    )}
+                  </button>
+                );
+              })}
             </div>
           )}
         </Card>
