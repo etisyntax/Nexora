@@ -87,30 +87,56 @@ export function ClientDashboard() {
             <h2 className="nx-card-title" style={{ margin: 0 }}>
               My projects
             </h2>
-            <Link to="/client/projects" className="nx-small">
-              View all
-            </Link>
+            {projects.length > 0 && (
+              <Link to="/client/projects" className="nx-small">
+                View all
+              </Link>
+            )}
           </div>
-          {projects.slice(0, 4).map((proj) => (
-            <div key={proj.id} className="nx-row-between">
-              <div>
-                <Link to={`/client/projects/${proj.id}`} style={{ fontWeight: 600 }}>
-                  {proj.title}
-                </Link>
-                <div className="nx-small">{proj.progress_percent}% complete</div>
+
+          {projects.length === 0 ? (
+            <div className="nx-empty nx-stack-sm" style={{ alignItems: 'center' }}>
+              <div style={{ fontWeight: 600, color: 'var(--nx-text)' }}>
+                No active projects yet
               </div>
-              <StatusPill status={proj.status} />
+              <p className="nx-small" style={{ margin: 0, maxWidth: 320 }}>
+                Once your project request is approved, live milestones, deliverables, and progress appear here.
+              </p>
+              <div style={{ marginTop: 6 }}>
+                <Link to="/client/requests">
+                  <Button variant="primary" size="sm">
+                    Start your first project
+                  </Button>
+                </Link>
+              </div>
             </div>
-          ))}
+          ) : (
+            projects.slice(0, 4).map((proj) => (
+              <div key={proj.id} className="nx-row-between">
+                <div>
+                  <Link to={`/client/projects/${proj.id}`} style={{ fontWeight: 600 }}>
+                    {proj.title}
+                  </Link>
+                  <div className="nx-small">{proj.progress_percent}% complete</div>
+                </div>
+                <StatusPill status={proj.status} />
+              </div>
+            ))
+          )}
         </Card>
 
         <Card className="nx-stack-md">
           <h2 className="nx-card-title" style={{ margin: 0 }}>
             Recent updates
           </h2>
-          <p className="nx-muted" style={{ margin: 0 }}>
-            Milestone updates, new invoices, and shared project files appear here.
-          </p>
+          <div className="nx-empty nx-stack-sm" style={{ alignItems: 'center' }}>
+            <div style={{ fontWeight: 600, color: 'var(--nx-text)' }}>
+              Nothing new to review
+            </div>
+            <p className="nx-small" style={{ margin: 0, maxWidth: 320 }}>
+              Milestone updates, new invoices, and shared project files will show up here automatically.
+            </p>
+          </div>
         </Card>
       </div>
     </div>
