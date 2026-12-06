@@ -1,67 +1,125 @@
-import { Card } from '../../components/ui/Primitives';
+import { Link } from 'react-router-dom';
+import { Button, Card } from '../../components/ui/Primitives';
 
-const STEPS = [
-  { step: 'Step 1', title: 'Request' },
-  { step: 'Step 2', title: 'Review' },
-  { step: 'Step 3', title: 'Build' },
-  { step: 'Step 4', title: 'Handover' },
+const TIMELINE = [
+  {
+    window: 'Days 1–3',
+    title: 'Scope & fixed Naira quote',
+    detail: 'We review your requirements, map user roles and screens, and send a written milestone schedule.',
+  },
+  {
+    window: 'Week 1',
+    title: 'Database & staging setup',
+    detail: 'Authentication, PostgreSQL schema, and core navigation go live on staging so you can test early.',
+  },
+  {
+    window: 'Weeks 2–6',
+    title: 'Milestone builds & approvals',
+    detail: 'Features ship in testable stages inside your NEXORA workspace with direct progress tracking.',
+  },
+  {
+    window: 'Handover',
+    title: 'Production launch & documentation',
+    detail: 'Deployment, environment setup, walkthrough session, and post-launch support window.',
+  },
 ];
 
-const STANDARDS = [
+const FAQS = [
   {
-    title: 'Clarity',
-    description: 'Clear milestones, upfront scope, and transparent status updates at every stage.',
+    q: 'How are projects billed?',
+    a: 'All quotes and invoices are issued in Nigerian Naira (₦) and split into clear milestones—typically an initial deposit to kick off and milestone releases upon staging approval.',
   },
   {
-    title: 'Reliability',
-    description: 'Predictable delivery schedules, clean engineering, and dependable systems.',
+    q: 'Who owns the source code and database?',
+    a: 'You do. Upon final invoice settlement, full repository ownership, deployment credentials, and database access are handed over cleanly.',
   },
   {
-    title: 'Security',
-    description: 'Role-based access control, protected records, and disciplined operational workflows.',
+    q: 'How long does a typical build take?',
+    a: 'Focused internal tools and MVPs take 3–5 weeks. Multi-role client portals with custom billing and reporting workflows take 6–8 weeks.',
+  },
+  {
+    q: 'Do you support existing React or Supabase applications?',
+    a: 'Yes. We audit, fix security/RLS policies, refactor UI/UX, and ship new features on existing React, Vite, and PostgreSQL stacks.',
   },
 ];
 
 export function AboutPage() {
   return (
-    <div className="nx-container nx-section nx-stack-lg">
-      <Card>
-        <h1 className="nx-card-title" style={{ fontSize: '1.6rem' }}>
-          About NEXORA
-        </h1>
-        <p className="nx-muted" style={{ marginBottom: 0 }}>
-          NEXORA Technologies Ltd. partners with growing businesses to design, build, and maintain
-          custom software, web platforms, and digital workflows.
-        </p>
-      </Card>
-
-      <section className="nx-stack-md">
-        <h2 style={{ margin: 0 }}>Our delivery process</h2>
-        <div className="nx-grid-4">
-          {STEPS.map((item) => (
-            <Card key={item.step}>
-              <div className="nx-small">{item.step}</div>
-              <h3 className="nx-card-title" style={{ marginTop: 4 }}>
-                {item.title}
-              </h3>
-            </Card>
-          ))}
+    <div>
+      <section className="nx-surface-band">
+        <div className="nx-container nx-section">
+          <div style={{ maxWidth: 680 }}>
+            <h1 className="nx-section-heading" style={{ fontSize: '2.1rem' }}>
+              Engineering with milestone visibility
+            </h1>
+            <p className="nx-muted" style={{ margin: '12px 0 0', fontSize: '1.04rem' }}>
+              NEXORA Technologies Ltd. builds custom web applications and client portals for
+              Nigerian businesses—combining disciplined React &amp; PostgreSQL engineering with a
+              workspace where clients never have to guess project status.
+            </p>
+          </div>
         </div>
       </section>
 
-      <section className="nx-stack-md">
-        <h2 style={{ margin: 0 }}>Team standards</h2>
-        <div className="nx-grid-3">
-          {STANDARDS.map((item) => (
-            <Card key={item.title}>
-              <h3 className="nx-card-title">{item.title}</h3>
-              <p className="nx-muted" style={{ marginBottom: 0 }}>
-                {item.description}
+      <div className="nx-container nx-section nx-stack-lg">
+        <section className="nx-stack-md">
+          <h2 className="nx-section-heading" style={{ fontSize: '1.5rem' }}>
+            How we run every build
+          </h2>
+          <ol className="nx-timeline">
+            {TIMELINE.map((item) => (
+              <li key={item.title} className="nx-timeline-item">
+                <span className="nx-timeline-window">{item.window}</span>
+                <h3 className="nx-card-title" style={{ margin: '0 0 4px' }}>
+                  {item.title}
+                </h3>
+                <p className="nx-muted" style={{ margin: 0, fontSize: '0.94rem' }}>
+                  {item.detail}
+                </p>
+              </li>
+            ))}
+          </ol>
+        </section>
+
+        <section className="nx-stack-md" style={{ paddingTop: 12 }}>
+          <h2 className="nx-section-heading" style={{ fontSize: '1.5rem' }}>
+            Frequently asked questions
+          </h2>
+          <div className="nx-grid-2">
+            {FAQS.map((faq) => (
+              <Card key={faq.q} className="nx-stack-sm">
+                <h3 className="nx-card-title" style={{ margin: 0 }}>
+                  {faq.q}
+                </h3>
+                <p className="nx-muted" style={{ margin: 0, fontSize: '0.93rem' }}>
+                  {faq.a}
+                </p>
+              </Card>
+            ))}
+          </div>
+        </section>
+
+        <div className="nx-cta-banner">
+          <div className="nx-row-between">
+            <div style={{ maxWidth: 540 }}>
+              <h2 style={{ margin: '0 0 6px', fontSize: '1.4rem', color: '#ffffff' }}>
+                Ready to scope your build?
+              </h2>
+              <p style={{ margin: 0, color: '#cbd5e1', fontSize: '0.94rem' }}>
+                Send us your requirements or create a client account to submit a project request.
               </p>
-            </Card>
-          ))}
+            </div>
+            <div className="nx-row" style={{ flexWrap: 'wrap' }}>
+              <Link to="/register">
+                <Button variant="primary">Create Client Account</Button>
+              </Link>
+              <Link to="/contact">
+                <Button variant="dark-outline">Contact Team</Button>
+              </Link>
+            </div>
+          </div>
         </div>
-      </section>
+      </div>
     </div>
   );
 }

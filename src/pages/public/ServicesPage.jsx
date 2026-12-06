@@ -1,8 +1,35 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Button, Card } from '../../components/ui/Primitives';
+import { Button } from '../../components/ui/Primitives';
 import { supabase } from '../../lib/supabase';
 import { formatNaira } from '../../lib/formatters';
+
+const FALLBACK_SERVICES = [
+  {
+    id: 'web-platform',
+    title: 'Custom Web Application',
+    summary:
+      'Full-stack React and PostgreSQL web applications built for internal operations, bookings, inventory, and customer workflows.',
+    starting_price: 850000,
+    isFallback: true,
+  },
+  {
+    id: 'client-portal',
+    title: 'Client & Delivery Portal',
+    summary:
+      'Role-based workspaces with milestone approvals, file handoffs, support tickets, and Naira invoice tracking.',
+    starting_price: 1200000,
+    isFallback: true,
+  },
+  {
+    id: 'care-retainer',
+    title: 'Post-Launch Care & Maintenance',
+    summary:
+      'Ongoing feature updates, database backups, security patches, and direct engineering support after launch.',
+    starting_price: 180000,
+    isFallback: true,
+  },
+];
 
 export function ServicesPage() {
   const [services, setServices] = useState([]);
@@ -16,10 +43,9 @@ export function ServicesPage() {
       .eq('is_active', true)
       .order('title', { ascending: true })
       .then(({ data }) => {
-        if (active) {
-          setServices(data || []);
-          setLoading(false);
-        }
+        if (!active) return;
+        setServices(data && data.length > 0 ? data : FALLBACK_SERVICES);
+        setLoading(false);
       });
     return () => {
       active = false;
@@ -27,42 +53,69 @@ export function ServicesPage() {
   }, []);
 
   return (
-    <div className="nx-container nx-section nx-stack-lg">
-      <div>
-        <h1 style={{ margin: 0 }}>Services</h1>
-        <p className="nx-muted" style={{ margin: '4px 0 0' }}>
-          Every active service, with starting prices.
-        </p>
-      </div>
-
-      {loading ? (
-        <p className="nx-muted">Loading services...</p>
-      ) : (
-        <div className="nx-grid-3">
-          {services.map((service) => (
-            <Card key={service.id} className="nx-stack-md">
-              <div>
-                <h2 className="nx-card-title">{service.title}</h2>
-                <p className="nx-muted" style={{ margin: 0 }}>
-                  {service.summary}
-                </p>
-              </div>
-              <div className="nx-row-between" style={{ marginTop: 'auto' }}>
-                <strong>
-                  {service.starting_price != null
-                    ? `From ${formatNaira(service.starting_price)}`
-                    : 'Custom Quote'}
-                </strong>
-                <Link to={`/client/requests?service=${service.id}`}>
-                  <Button variant="primary" size="sm">
-                    Request Service
-                  </Button>
-                </Link>
-              </div>
-            </Card>
-          ))}
+    <div>
+      <section className="nx-surface-band">
+        <div className="nx-container nx-section">
+          <div className="nx-row-between">
+            <div style={{ maxWidth: 640 }}>
+              <h1 className="nx-section-heading" style={{ fontSize: '2.1rem' }}>
+                Services &amp; starting rates
+              </h1>
+              <p className="nx-muted" style={{ margin: '10px 0 0', fontSize: '1.02rem' }}>
+                Every project starts with a written scope, fixed milestone breakdown, and Naira
+                estimate before development begins.
+              </p>
+            </div>
+            <Link to="/contact">
+              <Button variant="primary">Request a Custom Quote</Button>
+            </Link>
+          </div>
         </div>
-      )}
+      </section>
+
+      <section className="nx-container nx-section nx-stack-lg">
+        {loading ? (
+          <p className="nx-muted">Loading active services...</p>
+        ) : (
+          <div className="nx-grid-3">
+            {services.map((service) => (
+              <article key={service.id} className="nx-service-panel">
+                <div>
+                  <div className="nx-row-between" style={{ marginBottom: 10 }}>
+                    <span className="nx-service-tag">Fixed Milestone Scope</span>
+                    <span className="nx-service-price">
+                      {service.starting_price != null
+                        ? `From ${formatNaira(service.starting_price)}`
+                        : 'Custom Quote'}
+                    </span>
+                  </div>
+                  <h2 className="nx-card-title">{service.title}</h2>
+                  <p className="nx-muted" style={{ margin: '0 0 20px', fontSize: '0.94rem' }}>
+                    {service.summary}
+                  </p>
+                </div>
+
+                <div className="nx-service-footer nx-row-between">
+                  <span style={{ fontSize: '0.82rem', color: 'var(--nx-text-muted)' }}>
+                    Includes staging &amp; handoff
+                  </span>
+                  <Link
+                    to={
+                      service.isFallback
+                        ? '/client/requests'
+                        : `/client/requests?service=${service.id}`
+                    }
+                  >
+                    <Button variant="primary" size="sm">
+                      Request Build
+                    </Button>
+                  </Link>
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
     </div>
   );
 }
