@@ -5,6 +5,7 @@
 :root {
   --nx-bg: #f8fafc;
   --nx-surface: #ffffff;
+  --nx-surface-tinted: #eef2f6;
   --nx-surface-subtle: #f1f5f9;
   --nx-dark: #0b1324;
   --nx-dark-elevated: #111c35;
@@ -18,6 +19,10 @@
   --nx-primary: #2563eb;
   --nx-primary-hover: #1d4ed8;
   --nx-primary-soft: #eff6ff;
+
+  --nx-accent: #d97706;
+  --nx-accent-dark: #b45309;
+  --nx-accent-soft: #fef3c7;
 
   --nx-success-bg: #ecfdf5;
   --nx-success-text: #065f46;
@@ -50,12 +55,20 @@ body {
   padding: 0;
   background-color: var(--nx-bg);
   color: var(--nx-text);
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen,
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen,
     Ubuntu, Cantarell, 'Helvetica Neue', sans-serif;
   font-size: 16px;
   line-height: 1.55;
   -webkit-font-smoothing: antialiased;
   overflow-x: hidden;
+}
+
+h1,
+h2,
+h3,
+.nx-hero-title,
+.nx-section-heading {
+  font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
 }
 
 a {
@@ -87,6 +100,20 @@ img {
 .nx-section {
   padding-top: 48px;
   padding-bottom: 48px;
+}
+
+.nx-section-heading {
+  margin: 0;
+  font-size: 1.65rem;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  color: var(--nx-text);
+}
+
+.nx-surface-band {
+  background: var(--nx-surface-tinted);
+  border-top: 1px solid var(--nx-border);
+  border-bottom: 1px solid var(--nx-border);
 }
 
 /* =========================================================
@@ -226,13 +253,20 @@ img {
 }
 
 /* =========================================================
-   HERO BANNER
+   HERO BANNER & BROWSER PREVIEW FRAME
    ========================================================= */
 
 .nx-hero {
   background: radial-gradient(circle at top right, #1e3a8a 0%, #0b1324 58%, #070d19 100%);
   color: #ffffff;
   padding: 56px 0 64px;
+}
+
+.nx-hero-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.95fr);
+  gap: 40px;
+  align-items: center;
 }
 
 .nx-hero-pill {
@@ -265,6 +299,210 @@ img {
   font-size: 1.05rem;
   line-height: 1.65;
   color: #cbd5e1;
+}
+
+.nx-hero-meta {
+  margin: 20px 0 0;
+  font-size: 0.85rem;
+  color: #94a3b8;
+}
+
+.nx-hero-frame {
+  background: #ffffff;
+  color: var(--nx-text);
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: 0 24px 60px rgba(2, 6, 23, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.nx-frame-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  background: #f1f5f9;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.nx-frame-dots {
+  display: inline-flex;
+  gap: 6px;
+}
+
+.nx-frame-dots i {
+  display: block;
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  background: #cbd5e1;
+}
+
+.nx-frame-url {
+  font-size: 0.75rem;
+  color: #64748b;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.nx-frame-body {
+  padding: 18px 20px 20px;
+}
+
+.nx-frame-eyebrow {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--nx-accent-dark);
+}
+
+.nx-frame-project {
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.nx-frame-progress-wrap {
+  margin-bottom: 16px;
+}
+
+.nx-frame-muted {
+  font-size: 0.8rem;
+  color: #475569;
+}
+
+.nx-frame-track {
+  height: 8px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  overflow: hidden;
+}
+
+.nx-frame-fill {
+  height: 100%;
+  background: var(--nx-accent);
+  border-radius: 999px;
+}
+
+.nx-frame-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border-top: 1px solid #e2e8f0;
+  padding-top: 12px;
+  font-size: 0.83rem;
+}
+
+.nx-frame-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: #334155;
+}
+
+.nx-frame-done {
+  font-weight: 600;
+  color: #065f46;
+}
+
+.nx-frame-pending {
+  font-weight: 600;
+  color: var(--nx-accent-dark);
+}
+
+/* =========================================================
+   SERVICE PANELS, TIMELINE & CTA BANNER
+   ========================================================= */
+
+.nx-service-panel {
+  background: #ffffff;
+  border-radius: 12px;
+  padding: 24px;
+  border-top: 3px solid var(--nx-accent);
+  border-right: 1px solid var(--nx-border);
+  border-bottom: 1px solid var(--nx-border);
+  border-left: 1px solid var(--nx-border);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.nx-service-tag {
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--nx-accent-dark);
+}
+
+.nx-service-price {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--nx-text);
+}
+
+.nx-service-footer {
+  padding-top: 12px;
+  border-top: 1px solid var(--nx-border);
+  font-size: 0.84rem;
+  color: var(--nx-text-muted);
+}
+
+.nx-service-footer span {
+  font-weight: 600;
+  color: var(--nx-text);
+}
+
+.nx-timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 0 24px;
+  border-left: 2px solid #cbd5e1;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.nx-timeline-item {
+  position: relative;
+  padding-left: 16px;
+}
+
+.nx-timeline-item::before {
+  content: '';
+  position: absolute;
+  left: -31px;
+  top: 6px;
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--nx-accent);
+  box-shadow: 0 0 0 4px var(--nx-accent-soft);
+}
+
+.nx-timeline-window {
+  display: inline-block;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--nx-accent-dark);
+  margin-bottom: 4px;
+}
+
+.nx-timeline-output {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--nx-text);
+}
+
+.nx-cta-banner {
+  background: var(--nx-dark);
+  color: #ffffff;
+  border-radius: 16px;
+  padding: 36px 32px;
 }
 
 /* =========================================================
@@ -732,6 +970,11 @@ img {
 }
 
 @media (max-width: 900px) {
+  .nx-hero-split {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 28px;
+  }
+
   .nx-footer-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
