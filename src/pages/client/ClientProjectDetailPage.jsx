@@ -1,0 +1,183 @@
+import { useEffect, useState } from 'react';
+import { useParams } from 'react-router-dom';
+import { Button, Card, StatusPill } from '../../components/ui/Primitives';
+import { useAuth } from '../../context/AuthContext';
+import { supabase } from '../../lib/supabase';
+import { formatDate } from '../../lib/formatters';
+
+export function ClientProjectDetailPage() {
+  const { id } = useParams();
+  const { user } = useAuth();
+  const [project, setProject] = useState(null);
+  const [updates, setUpdates] = useState([]);
+  const [files, setFiles] = useState([]);
+  const [messages, setMessages] = useState([]);
+  const [replyText, setReplyText] = useState('');
+  const [approving, setApproving] = useState(false);
+  const [feedback, setFeedback] = useState('');
+  const [errorMsg, setErrorMsg] = useState('');
+
+  const loadProject = async () => {
+    if (!id) return;
+    const [pRes, uRes, fRes, mRes] = await Promise.all([
+      supabase.from('projects').select('*').eq('id', id).maybeSingle(),
+      supabase
+        .from('project_updates')
+        .select('id, new_status, progress_percent, note, created_at')
+        .eq('project_id', id)
+        .order('created_at', { ascending: false }),
+      supabase
+        .from('project_files')
+        .select('id, file_name, storage_path, category')
+        .eq('project_id', id),
+      supabase
+        .from('messages')
+        .select('id, body, sender_id, created_at, profiles(full_name)')
+        .eq('project_id', id)
+        .order('created_at', { ascending: true }),
+    ]);
+    setProject(pRes.data);
+    setUpdates(uRes.data || []);
+    setFiles(fRes.data || []);
+    setMessages(mRes.data || []);
+  };
+
+  useEffect(() => {
+    void loadProject();
+  }, [id]);
+
+  const handleApproveWork = async () => {
+    if (!user?.id || !project || project.status === 'completed') return;
+    setApproving(true);
+    setErrorMsg('');
+    setFeedback('');
+
+    const { error: updErr } = await supabase
+      .from('projects')
+      .update({ status: 'completed', progress_percent: 100 })
+      .eq('id', project.id);
+
+    if (updErr) {
+      setApproving(false);
+      setErrorMsg(updErr.message);
+      return;
+    }
+
+    await supabase.from('project_updates').insert({
+      project_id: project.id,
+      author_id: user.id,
+      previous_status: project.status,
+      new_status: 'completed',
+      progress_percent: 100,
+      note: 'Client approved project work and handover.',
+    });
+
+    setApproving(false);
+    setFeedback('Work approved and project marked as completed.');
+    await loadProject();
+  };
+
+  const handleDownload = async (storagePath) => {
+    const { data } = await supabase.storage
+      .from('project-files')
+      .createSignedUrl(storagePath, 60);
+    if (data?.signedUrl) {
+      window.open(data.signedUrl, '_blank', 'noopener,noreferrer');
+    }
+  };
+
+  const handleSendMessage = async (e) => {
+    e.preventDefault();
+    if (!user?.id || !id || !replyText.trim()) return;
+    await supabase.from('messages').insert({
+      project_id: id,
+      sender_id: user.id,
+      body: replyText.trim(),
+    });
+    setReplyText('');
+    await loadProject();
+  };
+
+  if (!project) {
+    return <p className="nx-muted">Loading project...</p>;
+  }
+
+  return (
+    <div className="nx-stack-lg">
+      <div className="nx-row-between">
+        <div>
+          <h1 style={{ margin: 0 }}>{project.title}</h1>
+          <div className="nx-row" style={{ marginTop: 6 }}>
+            <StatusPill status={project.status} />
+            <span className="nx-small">{project.progress_percent}% complete</span>
+            <span className="nx-small">Deadline: {formatDate(project.deadline)}</span>
+          </div>
+        </div>
+        {project.status !== 'completed' && (
+          <Button variant="primary" disabled={approving} onClick={handleApproveWork}>
+            {approving ? 'Approving...' : 'Approve Work'}
+          </Button>
+        )}
+      </div>
+
+      {errorMsg && <div className="nx-alert nx-alert-error">{errorMsg}</div>}
+      {feedback && <div className="nx-alert nx-alert-success">{feedback}</div>}
+
+      <div className="nx-grid-2">
+        <Card className="nx-stack-md">
+          <h2 className="nx-card-title">Milestones</h2>
+          {updates.length === 0 ? (
+            <p className="nx-muted">No updates posted yet.</p>
+          ) : (
+            updates.map((u) => (
+              <div key={u.id}>
+                <strong>{u.note}</strong>
+                <div className="nx-small">
+                  {u.new_status.replace(/_/g, ' ')} • {u.progress_percent}% •{' '}
+                  {formatDate(u.created_at)}
+                </div>
+              </div>
+            ))
+          )}
+        </Card>
+
+        <Card className="nx-stack-md">
+          <h2 className="nx-card-title">Files</h2>
+          {files.length === 0 ? (
+            <p className="nx-muted">No files attached yet.</p>
+          ) : (
+            files.map((f) => (
+              <div key={f.id} className="nx-row-between">
+                <span>{f.file_name}</span>
+                <Button size="sm" variant="secondary" onClick={() => handleDownload(f.storage_path)}>
+                  Download
+                </Button>
+              </div>
+            ))
+          )}
+        </Card>
+      </div>
+
+      <Card className="nx-stack-md">
+        <h2 className="nx-card-title">Messages</h2>
+        <div className="nx-stack-sm">
+          {messages.map((m) => (
+            <div key={m.id}>
+              <strong>{m.profiles?.full_name || 'Member'}:</strong> {m.body}
+            </div>
+          ))}
+        </div>
+        <form onSubmit={handleSendMessage} className="nx-row">
+          <input
+            type="text"
+            className="nx-input"
+            placeholder="Reply..."
+            value={replyText}
+            onChange={(e) => setReplyText(e.target.value)}
+          />
+          <Button type="submit">Send</Button>
+        </form>
+      </Card>
+    </div>
+  );
+}
