@@ -1,5 +1,5 @@
 /* =========================================================
-   NEXORA — Global Stylesheet
+   NEXORA — Global Stylesheet (src/index.css)
    ========================================================= */
 
 :root {
@@ -55,6 +55,7 @@ body {
   font-size: 16px;
   line-height: 1.55;
   -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
 }
 
 a {
@@ -134,6 +135,7 @@ img {
   justify-content: center;
   font-weight: 800;
   font-size: 0.95rem;
+  flex-shrink: 0;
 }
 
 .nx-nav-links {
@@ -214,17 +216,20 @@ img {
 }
 
 /* =========================================================
-   PORTAL SHELL (SIDEBAR + WORKSPACE)
+   PORTAL SHELL (SIDEBAR + MAIN WORKSPACE)
    ========================================================= */
 
 .nx-portal {
   display: flex;
+  align-items: stretch;
   min-height: 100vh;
+  width: 100%;
   background: var(--nx-bg);
 }
 
 .nx-sidebar {
-  width: 256px;
+  width: 250px;
+  min-width: 250px;
   flex-shrink: 0;
   background: var(--nx-dark);
   color: #e2e8f0;
@@ -351,7 +356,13 @@ img {
 .nx-grid-4 {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 18px;
+  gap: 16px;
+}
+
+.nx-grid-2 > *,
+.nx-grid-3 > *,
+.nx-grid-4 > * {
+  min-width: 0;
 }
 
 /* =========================================================
@@ -384,6 +395,7 @@ img {
   border-radius: var(--nx-radius-md);
   padding: 20px;
   box-shadow: var(--nx-shadow-sm);
+  min-width: 0;
 }
 
 .nx-card-hover {
@@ -418,10 +430,11 @@ img {
 }
 
 .nx-stat-value {
-  font-size: 1.65rem;
+  font-size: clamp(1.25rem, 2vw, 1.65rem);
   font-weight: 800;
   color: var(--nx-text);
   letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
 }
 
 /* =========================================================
@@ -665,7 +678,7 @@ img {
    RESPONSIVE BREAKPOINTS (TABLET & MOBILE)
    ========================================================= */
 
-@media (max-width: 960px) {
+@media (max-width: 1120px) {
   .nx-grid-4 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -684,7 +697,7 @@ img {
   .nx-grid-2,
   .nx-grid-3,
   .nx-grid-4 {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .nx-portal {
@@ -693,6 +706,7 @@ img {
 
   .nx-sidebar {
     width: 100%;
+    min-width: 0;
     padding: 14px 16px;
   }
 
