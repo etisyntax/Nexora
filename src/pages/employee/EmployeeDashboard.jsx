@@ -20,7 +20,8 @@ export function EmployeeDashboard() {
         .from('projects')
         .select('id, title, progress_percent, deadline, status')
         .eq('assigned_employee_id', user.id)
-        .eq('is_archived', false),
+        .eq('is_archived', false)
+        .order('deadline', { ascending: true }),
       supabase
         .from('public_inquiries')
         .select('id', { count: 'exact', head: true })
@@ -45,40 +46,61 @@ export function EmployeeDashboard() {
   const now = new Date();
   const nextWeek = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
   const dueThisWeekCount = projects.filter((p) => {
-    if (!p.deadline) return false;
+    if (!p.deadline || p.status === 'completed') return false;
     const d = new Date(p.deadline);
-    return d >= now && d <= nextWeek && p.status !== 'completed';
+    return d >= now && d <= nextWeek;
   }).length;
+
+  const avgProgress =
+    projects.length > 0
+      ? Math.round(
+          projects.reduce((sum, p) => sum + Number(p.progress_percent || 0), 0) / projects.length
+        )
+      : 0;
 
   return (
     <div className="nx-stack-lg">
       <div className="nx-row-between">
-        <h1 style={{ margin: 0 }}>
-          Good morning, {(profile?.full_name || 'Team').split(' ')[0]}
-        </h1>
-        <Link to="/employee/inquiries">
-          <Button variant="secondary" size="sm">
-            View Public Inquiries
-          </Button>
-        </Link>
+        <div>
+          <h1 style={{ margin: 0 }}>
+            Good morning, {(profile?.full_name || 'Team').split(' ')[0]}
+          </h1>
+          <p className="nx-muted" style={{ margin: '4px 0 0' }}>
+            Assigned delivery queue, upcoming deadlines, and incoming client inquiries.
+          </p>
+        </div>
+        <div className="nx-row" style={{ flexWrap: 'wrap' }}>
+          <Link to="/employee/projects">
+            <Button variant="primary" size="sm">
+              My Delivery Queue
+            </Button>
+          </Link>
+          <Link to="/employee/inquiries">
+            <Button variant="secondary" size="sm">
+              Public Inquiries
+            </Button>
+          </Link>
+        </div>
       </div>
 
+      {/* Execution KPIs */}
       <div className="nx-grid-4">
-        <StatCard label="Assigned projects" value={projects.length} />
-        <StatCard label="Due this week" value={dueThisWeekCount} />
-        <StatCard label="Unread messages" value={0} />
+        <StatCard label="Assigned builds" value={projects.length} />
+        <StatCard label="Due within 7 days" value={dueThisWeekCount} />
+        <StatCard label="Average completion" value={`${avgProgress}%`} />
         <StatCard label="New inquiries" value={inquiriesCount} />
       </div>
 
+      {/* Deadline-Sorted Delivery Queue + Team Notices */}
       <div className="nx-grid-2">
         <Card className="nx-stack-md">
           <div className="nx-row-between">
             <h2 className="nx-card-title" style={{ margin: 0 }}>
-              Assigned projects
+              Delivery queue &amp; deadlines
             </h2>
             {projects.length > 0 && (
               <Link to="/employee/projects" className="nx-small">
-                View all
+                Open workspace
               </Link>
             )}
           </div>
@@ -86,26 +108,63 @@ export function EmployeeDashboard() {
           {projects.length === 0 ? (
             <div className="nx-empty nx-stack-sm" style={{ alignItems: 'center' }}>
               <div style={{ fontWeight: 600, color: 'var(--nx-text)' }}>
-                No projects assigned yet
+                No active builds assigned
               </div>
               <p className="nx-small" style={{ margin: 0, maxWidth: 320 }}>
-                Projects assigned to you by an admin will appear here with deadlines and progress tracking.
+                Builds assigned to you by an admin will appear here sorted by upcoming deadline.
               </p>
             </div>
           ) : (
-            projects.map((p) => (
-              <div key={p.id} className="nx-row-between">
-                <div>
-                  <Link to={`/employee/projects/${p.id}`} style={{ fontWeight: 600 }}>
-                    {p.title}
-                  </Link>
-                  <div className="nx-small">
-                    {p.progress_percent}% • Due {formatDate(p.deadline)}
+            <div className="nx-stack-md">
+              {projects.map((p) => {
+                const isOverdue =
+                  p.deadline && new Date(p.deadline) < now && p.status !== 'completed';
+                return (
+                  <div
+                    key={p.id}
+                    className="nx-stack-sm"
+                    style={{
+                      padding: '12px 14px',
+                      borderRadius: 10,
+                      background: 'var(--nx-bg)',
+                      border: '1px solid var(--nx-border)',
+                    }}
+                  >
+                    <div className="nx-row-between">
+                      <Link to={`/employee/projects/${p.id}`} style={{ fontWeight: 700 }}>
+                        {p.title}
+                      </Link>
+                      <StatusPill status={isOverdue ? 'overdue' : p.status} />
+                    </div>
+
+                    <div
+                      style={{
+                        height: 7,
+                        borderRadius: 999,
+                        background: '#e2e8f0',
+                        overflow: 'hidden',
+                      }}
+                    >
+                      <div
+                        style={{
+                          width: `${p.progress_percent || 0}%`,
+                          height: '100%',
+                          background: isOverdue ? '#dc2626' : '#d97706',
+                          borderRadius: 999,
+                        }}
+                      />
+                    </div>
+
+                    <div className="nx-row-between nx-small">
+                      <span>{p.progress_percent || 0}% complete</span>
+                      <span>
+                        {p.deadline ? `Deadline: ${formatDate(p.deadline)}` : 'No deadline set'}
+                      </span>
+                    </div>
                   </div>
-                </div>
-                <StatusPill status={p.status} />
-              </div>
-            ))
+                );
+              })}
+            </div>
           )}
         </Card>
 
@@ -120,16 +179,25 @@ export function EmployeeDashboard() {
                 No announcements posted
               </div>
               <p className="nx-small" style={{ margin: 0, maxWidth: 320 }}>
-                Internal delivery updates, engineering notes, and team notices appear here.
+                Internal engineering notes, release schedules, and team updates appear here.
               </p>
             </div>
           ) : (
-            announcements.map((a) => (
-              <div key={a.id} className="nx-stack-sm">
-                <strong>{a.title}</strong>
-                <div className="nx-small">{formatDate(a.created_at)}</div>
-              </div>
-            ))
+            <div className="nx-stack-sm">
+              {announcements.map((a) => (
+                <div
+                  key={a.id}
+                  style={{
+                    padding: '10px 12px',
+                    borderRadius: 8,
+                    border: '1px solid var(--nx-border)',
+                  }}
+                >
+                  <strong style={{ fontSize: '0.92rem' }}>{a.title}</strong>
+                  <div className="nx-small">{formatDate(a.created_at)}</div>
+                </div>
+              ))}
+            </div>
           )}
         </Card>
       </div>
