@@ -1,5 +1,4 @@
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
-import { Button } from '../components/ui/Primitives';
 import { useAuth } from '../context/AuthContext';
 
 export function DashboardLayout({ portalTitle, navItems }) {
@@ -22,7 +21,7 @@ export function DashboardLayout({ portalTitle, navItems }) {
                 height: 28,
                 borderRadius: 7,
                 background: '#1d4ed8',
-                color: '#fff',
+                color: '#ffffff',
                 display: 'grid',
                 placeItems: 'center',
                 fontWeight: 700,
@@ -31,7 +30,7 @@ export function DashboardLayout({ portalTitle, navItems }) {
               N
             </span>
             <div>
-              <div style={{ fontWeight: 700, color: '#fff', fontSize: '0.95rem' }}>NEXORA</div>
+              <div style={{ fontWeight: 700, color: '#ffffff', fontSize: '0.95rem' }}>NEXORA</div>
               <div style={{ fontSize: '0.76rem', color: '#94a3b8' }}>{portalTitle}</div>
             </div>
           </div>
@@ -50,22 +49,20 @@ export function DashboardLayout({ portalTitle, navItems }) {
           </nav>
         </div>
 
-        <div className="nx-stack-sm" style={{ borderTop: '1px solid rgba(255,255,255,0.1)', paddingTop: 14 }}>
+        <div
+          className="nx-stack-sm"
+          style={{ borderTop: '1px solid rgba(255,255,255,0.1)', paddingTop: 14 }}
+        >
           <div style={{ padding: '0 6px' }}>
-            <div style={{ fontSize: '0.88rem', fontWeight: 600, color: '#fff' }}>
+            <div style={{ fontSize: '0.88rem', fontWeight: 600, color: '#ffffff' }}>
               {profile?.full_name || 'User'}
             </div>
             <div style={{ fontSize: '0.78rem', color: '#94a3b8' }}>{role || 'member'}</div>
           </div>
 
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={handleSignOut}
-            style={{ color: '#cbd5e1', justifyContent: 'flex-start' }}
-          >
+          <button type="button" onClick={handleSignOut} className="nx-signout-btn">
             Sign Out
-          </Button>
+          </button>
 
           <Link to="/" className="nx-side-link" style={{ fontSize: '0.84rem' }}>
             Public Site

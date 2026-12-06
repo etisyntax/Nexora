@@ -90,15 +90,21 @@ img {
 }
 
 /* =========================================================
-   PUBLIC NAVBAR & FOOTER
+   PUBLIC NAVBAR & MULTI-COLUMN FOOTER
    ========================================================= */
 
+.nx-pub-header,
 .nx-navbar {
   position: sticky;
   top: 0;
   z-index: 40;
   background: var(--nx-surface);
   border-bottom: 1px solid var(--nx-border);
+}
+
+.nx-pub-header a {
+  color: var(--nx-text);
+  text-decoration: none;
 }
 
 .nx-navbar-inner {
@@ -157,20 +163,66 @@ img {
   text-decoration: none;
 }
 
+.nx-pub-footer,
 .nx-footer {
   margin-top: 64px;
   background: var(--nx-dark);
   color: #cbd5e1;
-  padding: 48px 0 32px;
+  padding: 56px 0 32px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
 }
 
+.nx-footer-grid {
+  display: grid;
+  grid-template-columns: 1.5fr 1fr 1fr 1.1fr;
+  gap: 32px;
+  padding-bottom: 40px;
+}
+
+.nx-footer-heading {
+  margin: 0 0 14px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #ffffff;
+}
+
+.nx-footer-links {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 0.92rem;
+  color: #cbd5e1;
+}
+
+.nx-footer-links a,
 .nx-footer a {
   color: #cbd5e1;
-  font-size: 0.9rem;
+  font-size: 0.92rem;
+  text-decoration: none;
+  transition: color 0.15s ease;
 }
 
+.nx-footer-links a:hover,
 .nx-footer a:hover {
   color: #ffffff;
+  text-decoration: none;
+}
+
+.nx-footer-bottom {
+  padding-top: 24px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-size: 0.85rem;
+  color: #94a3b8;
 }
 
 /* =========================================================
@@ -247,7 +299,7 @@ img {
   gap: 10px;
   padding: 10px 12px;
   border-radius: var(--nx-radius-sm);
-  color: #cbd5e1;
+  color: #e2e8f0;
   font-size: 0.92rem;
   font-weight: 500;
   text-decoration: none;
@@ -266,6 +318,27 @@ img {
   background: var(--nx-primary);
   color: #ffffff;
   font-weight: 600;
+}
+
+.nx-signout-btn {
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: var(--nx-radius-sm);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.06);
+  color: #f8fafc;
+  font-family: inherit;
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: center;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.nx-signout-btn:hover {
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.36);
+  color: #ffffff;
 }
 
 .nx-dash-main,
@@ -658,6 +731,12 @@ img {
   }
 }
 
+@media (max-width: 900px) {
+  .nx-footer-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 768px) {
   .nx-container {
     padding-left: 20px;
@@ -698,5 +777,12 @@ img {
 
   .nx-hero {
     padding: 40px 0 48px;
+  }
+}
+
+@media (max-width: 560px) {
+  .nx-footer-grid {
+    grid-template-columns: 1fr;
+    gap: 24px;
   }
 }
