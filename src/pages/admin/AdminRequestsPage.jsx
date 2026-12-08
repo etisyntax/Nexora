@@ -9,6 +9,7 @@ export function AdminRequestsPage() {
   const { user } = useAuth();
   const [requests, setRequests] = useState([]);
   const [employees, setEmployees] = useState([]);
+  const [activeCountsByEmp, setActiveCountsByEmp] = useState({});
   const [selectedRequest, setSelectedRequest] = useState(null);
   const [assignedEmployeeId, setAssignedEmployeeId] = useState('');
   const [agreedBudget, setAgreedBudget] = useState('');
@@ -18,7 +19,7 @@ export function AdminRequestsPage() {
   const [busy, setBusy] = useState(false);
 
   const loadData = async () => {
-    const [reqRes, empRes] = await Promise.all([
+    const [reqRes, empRes, prjRes] = await Promise.all([
       supabase
         .from('project_requests')
         .select(
@@ -29,11 +30,24 @@ export function AdminRequestsPage() {
         .from('profiles')
         .select('id, full_name')
         .eq('role', 'employee')
-        .eq('is_active', true),
+        .eq('is_active', true)
+        .order('full_name', { ascending: true }),
+      supabase
+        .from('projects')
+        .select('assigned_employee_id, status, is_archived')
+        .eq('is_archived', false),
     ]);
 
     setRequests(reqRes.data || []);
     setEmployees(empRes.data || []);
+
+    const counts = {};
+    for (const proj of prjRes.data || []) {
+      if (proj.assigned_employee_id && proj.status !== 'completed') {
+        counts[proj.assigned_employee_id] = (counts[proj.assigned_employee_id] || 0) + 1;
+      }
+    }
+    setActiveCountsByEmp(counts);
   };
 
   useEffect(() => {
@@ -42,13 +56,12 @@ export function AdminRequestsPage() {
 
   const openTriage = async (req) => {
     setSelectedRequest(req);
-    setAssignedEmployeeId(employees[0]?.id || '');
+    setAssignedEmployeeId('');
     setAgreedBudget(req.estimated_budget != null ? String(req.estimated_budget) : '');
     setReviewerNotes(req.reviewer_notes || '');
     setErrorMsg('');
     setStatusMsg('');
 
-    // Move newly submitted requests into "Pending for Approval" when opened for review
     if (req.status === 'request_submitted' || req.status === 'submitted') {
       const { error } = await supabase
         .from('project_requests')
@@ -141,7 +154,12 @@ export function AdminRequestsPage() {
       return;
     }
 
-    setStatusMsg('Request approved and project created.');
+    const chosenEmp = employees.find((e) => e.id === assignedEmployeeId);
+    setStatusMsg(
+      chosenEmp
+        ? `Request approved, project created, and assigned to ${chosenEmp.full_name}.`
+        : 'Request approved and project created (unassigned).'
+    );
     setSelectedRequest(null);
     await loadData();
   };
@@ -233,7 +251,7 @@ export function AdminRequestsPage() {
 
           <div className="nx-field">
             <label className="nx-label" htmlFor="assign-emp">
-              Assign employee
+              Assign employee (developer)
             </label>
             <select
               id="assign-emp"
@@ -241,12 +259,15 @@ export function AdminRequestsPage() {
               value={assignedEmployeeId}
               onChange={(e) => setAssignedEmployeeId(e.target.value)}
             >
-              <option value="">Unassigned</option>
-              {employees.map((emp) => (
-                <option key={emp.id} value={emp.id}>
-                  {emp.full_name}
-                </option>
-              ))}
+              <option value="">Select an employee (or leave unassigned)</option>
+              {employees.map((emp) => {
+                const activeCount = activeCountsByEmp[emp.id] || 0;
+                return (
+                  <option key={emp.id} value={emp.id}>
+                    {emp.full_name} ({activeCount} active {activeCount === 1 ? 'project' : 'projects'})
+                  </option>
+                );
+              })}
             </select>
           </div>
 
