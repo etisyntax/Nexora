@@ -4,33 +4,33 @@ import { Button } from '../../components/ui/Primitives';
 const ONBOARDING_STEPS = [
   {
     number: 'Step 01',
-    title: 'Register your client workspace',
-    body: 'Public registration is built exclusively for clients. Create an account in under a minute to access your private project portal—staff and admin logins are separated.',
-    actionText: 'Create client account',
+    title: 'Create your account',
+    body: 'Sign up in seconds to open your private client portal.',
+    actionText: 'Register',
     actionTo: '/register',
     featured: false,
   },
   {
     number: 'Step 02',
-    title: 'Submit your brief & roadmap',
-    body: 'Pick a service category, outline your requirements, upload supporting proposals or roadmaps, and specify your target budget and delivery date.',
-    actionText: 'Open project requests',
+    title: 'Send your brief',
+    body: 'Pick a service, attach your roadmap, and set your Naira budget.',
+    actionText: 'New request',
     actionTo: '/client/requests',
     featured: false,
   },
   {
     number: 'Step 03',
-    title: 'Get paired with a dedicated developer',
-    body: 'Our admin team reviews your brief, confirms the Naira scope, and assigns an internal specialist who owns your build from day one.',
-    actionText: 'Browse services',
+    title: 'Get matched',
+    body: 'We review your scope and assign a dedicated developer.',
+    actionText: 'Services',
     actionTo: '/services',
     featured: false,
   },
   {
     number: 'Step 04',
-    title: 'Approve milestones, pay & launch',
-    body: 'Track completion percentages, message your developer directly, download deliverables, and settle Naira invoices transparently as each stage ships.',
-    actionText: 'Go to my projects',
+    title: 'Track, pay & launch',
+    body: 'Follow milestones, download files, and pay invoices in one place.',
+    actionText: 'My projects',
     actionTo: '/client/projects',
     featured: true,
   },
@@ -38,65 +38,58 @@ const ONBOARDING_STEPS = [
 
 const CAPABILITIES = [
   {
-    category: 'Web & Internal Systems',
+    category: 'Web & Systems',
     price: 'From ₦850,000',
-    title: 'Custom Web Applications',
-    description:
-      'Full-stack React and PostgreSQL platforms built for inventory, bookings, operations, and customer-facing workflows.',
-    deliverables: ['Production deployment', 'Full source repository', 'Handover documentation'],
+    title: 'Custom Web Apps',
+    description: 'React & PostgreSQL apps for operations, bookings, and workflows.',
+    deliverables: ['Live deployment', 'Source code', 'Handoff docs'],
     popular: false,
   },
   {
     category: 'Client Operations',
     price: 'From ₦1,200,000',
-    title: 'Client Delivery & Billing Portals',
-    description:
-      'Role-separated portals where your customers review milestones, download files, message your team, and pay Naira invoices.',
-    deliverables: ['Role-based access & RLS', 'Shared file vault', 'Automated invoice ledger'],
+    title: 'Client & Billing Portals',
+    description: 'Role-based workspaces for milestones, file drops, and Naira invoices.',
+    deliverables: ['Role permissions', 'File vault', 'Invoice ledger'],
     popular: true,
   },
   {
     category: 'Continuous Care',
     price: 'From ₦180,000 / mo',
-    title: 'Post-Launch Support & Retainers',
-    description:
-      'Dedicated engineering coverage for feature increments, database tuning, bug fixes, and priority support tickets.',
-    deliverables: ['Priority ticket queue', 'Scheduled health checks', 'Uptime & security updates'],
+    title: 'Support & Retainers',
+    description: 'Ongoing updates, bug fixes, and priority engineering tickets.',
+    deliverables: ['Priority support', 'Health checks', 'Uptime care'],
     popular: false,
   },
 ];
 
 const DELIVERY_PHASES = [
   {
-    phase: 'Phase 1 • Days 1–3',
-    name: 'Discovery & Naira Quote',
-    summary:
-      'We review your uploaded brief, lock down screens and database structure, and issue a fixed milestone schedule.',
+    phase: 'Days 1–3',
+    name: 'Scope & Quote',
+    summary: 'Fixed Naira quote and milestone schedule.',
   },
   {
-    phase: 'Phase 2 • Week 1',
-    name: 'Foundation & Staging',
-    summary:
-      'Authentication, role permissions, and core schemas go live on staging so you can test real flows early.',
+    phase: 'Week 1',
+    name: 'Core Setup',
+    summary: 'Auth, roles, and database live on staging.',
   },
   {
-    phase: 'Phase 3 • Weeks 2–6',
-    name: 'Milestone Sprints & Reviews',
-    summary:
-      'Features ship in structured increments with portal progress updates, file drops, and direct developer feedback.',
+    phase: 'Weeks 2–6',
+    name: 'Build & Review',
+    summary: 'Weekly progress drops, files, and feedback.',
   },
   {
-    phase: 'Phase 4 • Handover',
-    name: 'Production Launch & Care',
-    summary:
-      'Final deployment, credential handover, walkthrough session, and transition into post-launch support.',
+    phase: 'Handover',
+    name: 'Launch & Care',
+    summary: 'Production release, files, and ongoing support.',
   },
 ];
 
 export function HomePage() {
   return (
     <div className="nx-home-v2">
-      {/* 1. Centered Hero + 2-Stage Pipeline */}
+      {/* 1. Hero + 2-Stage Workflow */}
       <section className="nx-v2-hero">
         <div className="nx-container">
           <div className="nx-v2-hero-center">
@@ -104,24 +97,23 @@ export function HomePage() {
               Ship custom software without managing freelancers.
             </h1>
             <p className="nx-v2-lead">
-              Submit your project brief and roadmap in one portal. NEXORA assigns a dedicated
-              engineer, tracks every milestone in real time, and keeps Naira billing crystal clear
-              from kickoff to launch.
+              Submit your brief, get a dedicated engineer, and track milestones and Naira billing in
+              one portal.
             </p>
             <div className="nx-v2-actions">
               <Link to="/register">
-                <Button variant="primary">Create Free Client Account</Button>
+                <Button variant="primary">Create Client Account</Button>
               </Link>
               <Link to="/contact">
-                <Button variant="dark-outline">Request a NGN Estimate</Button>
+                <Button variant="dark-outline">Get a NGN Quote</Button>
               </Link>
             </div>
             <div className="nx-v2-trust-row">
-              <span>3–8 week typical delivery</span>
+              <span>3–8 week delivery</span>
               <span>•</span>
-              <span>Dedicated developer per build</span>
+              <span>Dedicated engineer</span>
               <span>•</span>
-              <span>Transparent Naira milestones</span>
+              <span>Naira milestones</span>
             </div>
           </div>
 
@@ -133,34 +125,34 @@ export function HomePage() {
               </div>
               <div className="nx-v2-pipe-heading">Logistics &amp; Fleet Tracker</div>
               <p className="nx-v2-pipe-text">
-                Brief uploaded with <strong>Product_Roadmap_v2.pdf</strong> • Target budget ₦1,450,000
+                <strong>Product_Roadmap_v2.pdf</strong> attached • Budget ₦1,450,000
               </p>
             </div>
 
             <div className="nx-v2-pipe-card">
               <div className="nx-v2-pipe-top">
-                <span className="nx-v2-role-tag is-admin">2. Admin Triage</span>
+                <span className="nx-v2-role-tag is-admin">2. Admin Review</span>
                 <span className="nx-v2-pipe-time">Approved</span>
               </div>
               <div className="nx-v2-pipe-heading">Assigned to Lead Engineer</div>
               <p className="nx-v2-pipe-text">
-                Scope verified, milestone schedule locked, and workspace unlocked for delivery.
+                Scope confirmed and workspace unlocked for delivery.
               </p>
             </div>
           </div>
         </div>
       </section>
 
-      {/* 2. Client Onboarding Bento Grid */}
+      {/* 2. Client Onboarding */}
       <section id="how-it-works" className="nx-container nx-section nx-stack-lg">
         <div className="nx-v2-section-head">
           <div>
-            <span className="nx-v2-kicker">Client Onboarding Guide</span>
-            <h2 className="nx-section-heading">Four steps from signup to live software</h2>
+            <span className="nx-v2-kicker">How It Works</span>
+            <h2 className="nx-section-heading">Four steps from signup to launch</h2>
           </div>
           <Link to="/login">
             <Button variant="secondary" size="sm">
-              Existing Client? Sign In →
+              Sign In →
             </Button>
           </Link>
         </div>
@@ -186,28 +178,27 @@ export function HomePage() {
         </div>
       </section>
 
-      {/* 3. Split Capability & Naira Pricing Section */}
+      {/* 3. What We Build */}
       <section id="what-we-build" className="nx-surface-band">
         <div className="nx-container nx-section">
           <div className="nx-v2-split-layout">
             <div className="nx-v2-split-aside">
               <span className="nx-v2-kicker">What We Build</span>
               <h2 className="nx-section-heading" style={{ marginBottom: 12 }}>
-                Fixed Naira pricing with clear deliverables
+                Clear Naira pricing before we start
               </h2>
               <p className="nx-muted" style={{ margin: '0 0 20px' }}>
-                Every engagement starts with a written scope, clear milestone breakdowns, and
-                transparent NGN pricing before engineering begins.
+                Fixed scopes, clear deliverables, and milestone billing in NGN.
               </p>
               <div className="nx-row" style={{ flexWrap: 'wrap' }}>
                 <Link to="/services">
                   <Button variant="primary" size="sm">
-                    Compare Full Packages
+                    Full Pricing
                   </Button>
                 </Link>
                 <Link to="/portfolio">
                   <Button variant="secondary" size="sm">
-                    View Case Studies
+                    Past Work
                   </Button>
                 </Link>
               </div>
@@ -246,11 +237,11 @@ export function HomePage() {
         </div>
       </section>
 
-      {/* 4. 4-Column Execution Schedule */}
+      {/* 4. Timeline */}
       <section id="timeline" className="nx-container nx-section nx-stack-lg">
         <div>
-          <span className="nx-v2-kicker">Execution Cadence</span>
-          <h2 className="nx-section-heading">How your project moves forward each week</h2>
+          <span className="nx-v2-kicker">Timeline</span>
+          <h2 className="nx-section-heading">From kickoff to launch</h2>
         </div>
 
         <div className="nx-grid-4">
@@ -266,25 +257,24 @@ export function HomePage() {
         </div>
       </section>
 
-      {/* 5. Closing Conversion Banner */}
+      {/* 5. Closing CTA */}
       <section className="nx-container" style={{ paddingTop: 8 }}>
         <div className="nx-cta-banner">
           <div className="nx-row-between">
-            <div style={{ maxWidth: 560 }}>
-              <h2 style={{ margin: '0 0 8px', fontSize: '1.6rem', color: '#ffffff' }}>
-                Ready to turn your brief into a live product?
+            <div style={{ maxWidth: 520 }}>
+              <h2 style={{ margin: '0 0 8px', fontSize: '1.55rem', color: '#ffffff' }}>
+                Ready to build?
               </h2>
-              <p style={{ margin: 0, color: '#cbd5e1', fontSize: '0.96rem' }}>
-                Open your client account in seconds, upload your project requirements, and let our
-                team handle the engineering.
+              <p style={{ margin: 0, color: '#cbd5e1', fontSize: '0.95rem' }}>
+                Create a client account, upload your brief, and let our team handle the build.
               </p>
             </div>
             <div className="nx-row" style={{ flexWrap: 'wrap' }}>
               <Link to="/register">
-                <Button variant="primary">Get Started as a Client</Button>
+                <Button variant="primary">Create Client Account</Button>
               </Link>
               <Link to="/contact">
-                <Button variant="dark-outline">Talk to Our Team</Button>
+                <Button variant="dark-outline">Contact Us</Button>
               </Link>
             </div>
           </div>
