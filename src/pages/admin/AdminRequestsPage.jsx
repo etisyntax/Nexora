@@ -180,6 +180,12 @@ export function AdminRequestsPage() {
       return;
     }
 
+    // Link any client documents uploaded during the request to the new project
+    await supabase
+      .from('project_files')
+      .update({ project_id: createdProject.id })
+      .eq('request_id', selectedRequest.id);
+
     const { error: reqErr } = await supabase
       .from('project_requests')
       .update({
