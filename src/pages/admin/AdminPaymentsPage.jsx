@@ -4,6 +4,14 @@ import { useAuth } from '../../context/AuthContext';
 import { supabase } from '../../lib/supabase';
 import { formatNaira } from '../../lib/formatters';
 
+function isInCurrentMonth(dateStr) {
+  if (!dateStr) return false;
+  const d = new Date(dateStr);
+  if (Number.isNaN(d.getTime())) return false;
+  const now = new Date();
+  return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
+}
+
 export function AdminPaymentsPage() {
   const { user } = useAuth();
   const [payments, setPayments] = useState([]);
@@ -12,7 +20,7 @@ export function AdminPaymentsPage() {
     const { data } = await supabase
       .from('payments')
       .select(
-        'id, amount, refunded_amount, status, invoices(invoice_number), profiles!payments_client_id_fkey(full_name)'
+        'id, amount, refunded_amount, status, created_at, paid_at, verified_at, invoices(invoice_number), profiles!payments_client_id_fkey(full_name)'
       )
       .order('created_at', { ascending: false });
     setPayments(data || []);
@@ -24,12 +32,13 @@ export function AdminPaymentsPage() {
 
   const handleVerify = async (paymentId) => {
     if (!user?.id) return;
+    const nowIso = new Date().toISOString();
     await supabase
       .from('payments')
       .update({
         status: 'successful',
-        paid_at: new Date().toISOString(),
-        verified_at: new Date().toISOString(),
+        paid_at: nowIso,
+        verified_at: nowIso,
         verified_by: user.id,
       })
       .eq('id', paymentId);
@@ -50,14 +59,23 @@ export function AdminPaymentsPage() {
   };
 
   const pendingCount = payments.filter((p) => p.status === 'pending').length;
-  const refundedTotal = payments.reduce((s, p) => s + Number(p.refunded_amount || 0), 0);
+
+  const verifiedThisMonthTotal = payments
+    .filter((p) => {
+      if (p.status !== 'successful') return false;
+      const effectiveDate = p.verified_at || p.paid_at || p.created_at;
+      return isInCurrentMonth(effectiveDate);
+    })
+    .reduce((sum, p) => sum + Number(p.amount || 0), 0);
+
+  const refundedTotal = payments.reduce((sum, p) => sum + Number(p.refunded_amount || 0), 0);
 
   return (
     <div className="nx-stack-lg">
       <h1 style={{ margin: 0 }}>Payments</h1>
       <div className="nx-grid-3">
         <StatCard label="Pending verification" value={pendingCount} />
-        <StatCard label="Verified this month" value={formatNaira(0)} />
+        <StatCard label="Verified this month" value={formatNaira(verifiedThisMonthTotal)} />
         <StatCard label="Refunded" value={formatNaira(refundedTotal)} />
       </div>
 

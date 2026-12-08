@@ -1,6 +1,41 @@
 import { Link } from 'react-router-dom';
 import { Button, StatusPill } from '../../components/ui/Primitives';
 
+const CLIENT_STEPS = [
+  {
+    step: '01',
+    title: 'Create your client account',
+    description:
+      'Sign up in under a minute to open your private Client Portal. Public registration is built specifically for clients—internal NEXORA staff and admins use separate team credentials.',
+    ctaLabel: 'Create Account',
+    ctaTo: '/register',
+  },
+  {
+    step: '02',
+    title: 'Submit your brief, proposal & roadmap',
+    description:
+      'Go to My Requests, pick a service category, describe what you want built, attach supporting documents or roadmaps, and share your target budget and deadline.',
+    ctaLabel: 'Go to Requests',
+    ctaTo: '/client/requests',
+  },
+  {
+    step: '03',
+    title: 'Admin review & developer assignment',
+    description:
+      'Watch your request status move from Submitted to Pending for Approval / Seen as our admin team reviews your scope, finalizes terms, and assigns a dedicated developer.',
+    ctaLabel: 'Explore Services',
+    ctaTo: '/services',
+  },
+  {
+    step: '04',
+    title: 'Track milestones, pay & launch',
+    description:
+      'Open your project workspace to monitor completion percentages, download deliverables, message your developer directly, and submit Naira invoice payments.',
+    ctaLabel: 'View My Projects',
+    ctaTo: '/client/projects',
+  },
+];
+
 const SERVICES = [
   {
     tag: 'Web & Systems',
@@ -66,23 +101,25 @@ export function HomePage() {
       <section className="nx-hero">
         <div className="nx-container nx-hero-split">
           <div>
+            <span className="nx-hero-pill">Client Onboarding &amp; Delivery Portal</span>
             <h1 className="nx-hero-title">
               Custom web apps and client portals built for Nigerian businesses.
             </h1>
             <p className="nx-hero-sub">
-              Most projects ship in 3 to 8 weeks. Request a build, review milestones in your own
-              portal, and track Naira invoices with your assigned engineer in one place.
+              Most projects ship in 3 to 8 weeks. Create a client account, submit your project
+              brief and roadmap, review milestones with your assigned developer, and track Naira
+              invoices in one place.
             </p>
             <div className="nx-row" style={{ flexWrap: 'wrap' }}>
               <Link to="/register">
-                <Button variant="primary">Start a Project</Button>
+                <Button variant="primary">Create Client Account</Button>
               </Link>
               <Link to="/contact">
                 <Button variant="dark-outline">Get a NGN Quote</Button>
               </Link>
             </div>
             <p className="nx-hero-meta">
-              Abuja &amp; Lagos engineering team • Milestone-based NGN billing • Direct portal updates
+              Client self-signup portal • Dedicated developer assignment • Milestone-based NGN billing
             </p>
           </div>
 
@@ -131,6 +168,45 @@ export function HomePage() {
               </div>
             </div>
           </div>
+        </div>
+      </section>
+
+      {/* Step-by-Step Client Guide */}
+      <section className="nx-container nx-section nx-stack-lg">
+        <div className="nx-row-between">
+          <div>
+            <h2 className="nx-section-heading">How to get started as a client</h2>
+            <p className="nx-muted" style={{ margin: '4px 0 0' }}>
+              Follow these four steps once you sign up—from submitting your brief to launching your
+              product.
+            </p>
+          </div>
+          <Link to="/login">
+            <Button variant="secondary" size="sm">
+              Already have an account? Sign In
+            </Button>
+          </Link>
+        </div>
+
+        <div className="nx-grid-2">
+          {CLIENT_STEPS.map((item) => (
+            <article key={item.step} className="nx-card nx-card-hover nx-stack-md">
+              <div className="nx-row-between">
+                <span className="nx-icon-box" style={{ marginBottom: 0 }}>
+                  {item.step}
+                </span>
+                <Link to={item.ctaTo} className="nx-small" style={{ fontWeight: 700, color: 'var(--nx-primary)' }}>
+                  {item.ctaLabel} →
+                </Link>
+              </div>
+              <div>
+                <h3 className="nx-card-title">{item.title}</h3>
+                <p className="nx-muted" style={{ margin: 0, fontSize: '0.94rem' }}>
+                  {item.description}
+                </p>
+              </div>
+            </article>
+          ))}
         </div>
       </section>
 
@@ -211,8 +287,8 @@ export function HomePage() {
                 Have a workflow or internal tool to ship?
               </h2>
               <p style={{ margin: 0, color: '#cbd5e1', fontSize: '0.95rem' }}>
-                Open a client account to submit a project brief, or message us directly for a
-                tailored Naira estimate.
+                Open a client account to submit a project brief and roadmap, or message us directly
+                for a tailored Naira estimate.
               </p>
             </div>
             <div className="nx-row" style={{ flexWrap: 'wrap' }}>
