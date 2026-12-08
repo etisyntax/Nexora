@@ -21,7 +21,8 @@ export function ClientSupportPage() {
         .order('created_at', { ascending: false }),
       supabase
         .from('announcements')
-        .select('id, title, created_at')
+        .select('id, title, body, created_at')
+        .in('audience', ['all', 'clients'])
         .order('created_at', { ascending: false }),
     ]);
     setTickets(tRes.data || []);
@@ -95,12 +96,17 @@ export function ClientSupportPage() {
 
         <Card className="nx-stack-md">
           <h2 className="nx-card-title">Announcements</h2>
-          {announcements.map((a) => (
-            <div key={a.id}>
-              <strong>{a.title}</strong>
-              <div className="nx-small">{formatDate(a.created_at)}</div>
-            </div>
-          ))}
+          {announcements.length === 0 ? (
+            <div className="nx-small">No announcements at the moment.</div>
+          ) : (
+            announcements.map((a) => (
+              <div key={a.id}>
+                <strong>{a.title}</strong>
+                {a.body && <p className="nx-small" style={{ margin: '4px 0' }}>{a.body}</p>}
+                <div className="nx-small">{formatDate(a.created_at)}</div>
+              </div>
+            ))
+          )}
         </Card>
       </div>
     </div>
