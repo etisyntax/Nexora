@@ -1372,3 +1372,339 @@ img {
     gap: 24px;
   }
 }
+
+/* =========================================================
+   HOME PAGE V2 — FROM-SCRATCH LAYOUT (USES EXISTING COLORS)
+   ========================================================= */
+
+.nx-v2-hero {
+  background: radial-gradient(circle at 50% 0%, #1e3a8a 0%, var(--nx-dark) 62%, #070d19 100%);
+  color: #ffffff;
+  padding: 64px 0 72px;
+}
+
+.nx-v2-hero-center {
+  text-align: center;
+  max-width: 760px;
+  margin: 0 auto 48px;
+}
+
+.nx-v2-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(217, 119, 6, 0.16);
+  border: 1px solid rgba(251, 191, 36, 0.35);
+  color: #fde68a;
+  font-size: 0.8rem;
+  font-weight: 700;
+  margin-bottom: 20px;
+}
+
+.nx-v2-pill-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--nx-accent);
+}
+
+.nx-v2-title {
+  margin: 0 0 18px;
+  font-size: clamp(2.15rem, 4.8vw, 3.35rem);
+  font-weight: 800;
+  line-height: 1.12;
+  letter-spacing: -0.03em;
+  color: #ffffff;
+}
+
+.nx-v2-lead {
+  margin: 0 auto 28px;
+  max-width: 640px;
+  font-size: 1.08rem;
+  line-height: 1.65;
+  color: #cbd5e1;
+}
+
+.nx-v2-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.nx-v2-trust-row {
+  margin-top: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 0.84rem;
+  color: #94a3b8;
+}
+
+.nx-v2-pipeline {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.nx-v2-pipe-card {
+  background: rgba(17, 28, 53, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 14px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.nx-v2-pipe-card.is-active {
+  background: #ffffff;
+  color: var(--nx-text);
+  border-color: var(--nx-accent);
+  box-shadow: 0 18px 40px rgba(2, 6, 23, 0.45);
+}
+
+.nx-v2-pipe-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.nx-v2-role-tag {
+  font-size: 0.74rem;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 999px;
+}
+
+.nx-v2-role-tag.is-client {
+  background: rgba(37, 99, 235, 0.25);
+  color: #93c5fd;
+}
+
+.nx-v2-role-tag.is-admin {
+  background: rgba(217, 119, 6, 0.24);
+  color: #fcd34d;
+}
+
+.nx-v2-role-tag.is-dev {
+  background: var(--nx-primary-soft);
+  color: var(--nx-primary);
+}
+
+.nx-v2-pipe-time {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: #94a3b8;
+}
+
+.nx-v2-pipe-pct {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--nx-accent-dark);
+}
+
+.nx-v2-pipe-heading {
+  font-weight: 700;
+  font-size: 1.02rem;
+}
+
+.nx-v2-pipe-text {
+  margin: 0;
+  font-size: 0.86rem;
+  line-height: 1.5;
+  color: #cbd5e1;
+}
+
+.nx-v2-pipe-card.is-active .nx-v2-pipe-text {
+  color: var(--nx-text-muted);
+}
+
+.nx-v2-meter {
+  height: 7px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  overflow: hidden;
+}
+
+.nx-v2-meter-fill {
+  height: 100%;
+  background: var(--nx-accent);
+  border-radius: 999px;
+}
+
+.nx-v2-section-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.nx-v2-kicker {
+  display: inline-block;
+  font-size: 0.76rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--nx-accent-dark);
+  margin-bottom: 6px;
+}
+
+.nx-v2-bento {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.nx-v2-bento-card {
+  background: var(--nx-surface);
+  border: 1px solid var(--nx-border);
+  border-radius: 14px;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 16px;
+  box-shadow: var(--nx-shadow-sm);
+}
+
+.nx-v2-bento-card.is-featured {
+  background: var(--nx-dark);
+  border-color: var(--nx-dark);
+  color: #ffffff;
+}
+
+.nx-v2-step-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: var(--nx-primary-soft);
+  color: var(--nx-primary);
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+.nx-v2-bento-card.is-featured .nx-v2-step-badge {
+  background: rgba(217, 119, 6, 0.22);
+  color: #fbbf24;
+}
+
+.nx-v2-step-cta {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--nx-primary);
+}
+
+.nx-v2-bento-card.is-featured .nx-v2-step-cta {
+  color: #fbbf24;
+}
+
+.nx-v2-card-title {
+  margin: 0 0 8px;
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+.nx-v2-card-body {
+  margin: 0;
+  font-size: 0.94rem;
+  line-height: 1.6;
+  color: var(--nx-text-muted);
+}
+
+.nx-v2-bento-card.is-featured .nx-v2-card-body {
+  color: #cbd5e1;
+}
+
+.nx-v2-split-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.35fr);
+  gap: 32px;
+  align-items: start;
+}
+
+.nx-v2-offer-card {
+  background: var(--nx-surface);
+  border: 1px solid var(--nx-border);
+  border-radius: 14px;
+  padding: 22px 24px;
+}
+
+.nx-v2-offer-card.is-popular {
+  border-left: 4px solid var(--nx-accent);
+  box-shadow: var(--nx-shadow-md);
+}
+
+.nx-v2-offer-cat {
+  font-size: 0.75rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--nx-text-muted);
+}
+
+.nx-v2-popular-tag {
+  background: var(--nx-accent-soft);
+  color: var(--nx-accent-dark);
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.nx-v2-offer-price {
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: var(--nx-text);
+}
+
+.nx-v2-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.nx-v2-chip {
+  font-size: 0.8rem;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: var(--nx-surface-subtle);
+  color: var(--nx-text);
+}
+
+.nx-v2-phase-card {
+  background: var(--nx-surface);
+  border: 1px solid var(--nx-border);
+  border-top: 3px solid var(--nx-primary);
+  border-radius: 12px;
+  padding: 20px;
+}
+
+.nx-v2-phase-tag {
+  font-size: 0.76rem;
+  font-weight: 800;
+  color: var(--nx-accent-dark);
+  margin-bottom: 8px;
+}
+
+@media (max-width: 900px) {
+  .nx-v2-pipeline,
+  .nx-v2-split-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 768px) {
+  .nx-v2-bento {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

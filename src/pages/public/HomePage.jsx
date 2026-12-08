@@ -1,324 +1,305 @@
 import { Link } from 'react-router-dom';
-import { Button, StatusPill } from '../../components/ui/Primitives';
+import { Button } from '../../components/ui/Primitives';
 
-const JOURNEY_STEPS = [
+const ONBOARDING_STEPS = [
   {
-    step: '1',
-    title: 'Create your account',
-    description:
-      'Sign up in under a minute to open your private Client Portal. Team logins are kept separate.',
-    linkLabel: 'Create account →',
-    to: '/register',
-    highlight: false,
+    number: 'Step 01',
+    title: 'Register your client workspace',
+    body: 'Public registration is built exclusively for clients. Create an account in under a minute to access your private project portal—staff and admin logins are separated.',
+    actionText: 'Create client account',
+    actionTo: '/register',
+    featured: false,
   },
   {
-    step: '2',
-    title: 'Share your brief',
-    description:
-      'Pick a service, describe what you want, attach roadmaps, and tell us your budget and deadline.',
-    linkLabel: 'Go to requests →',
-    to: '/client/requests',
-    highlight: false,
+    number: 'Step 02',
+    title: 'Submit your brief & roadmap',
+    body: 'Pick a service category, outline your requirements, upload supporting proposals or roadmaps, and specify your target budget and delivery date.',
+    actionText: 'Open project requests',
+    actionTo: '/client/requests',
+    featured: false,
   },
   {
-    step: '3',
-    title: 'Meet your developer',
-    description:
-      'Our admin team reviews your scope, finalizes terms, and assigns a dedicated developer to you.',
-    linkLabel: 'Explore services →',
-    to: '/services',
-    highlight: false,
+    number: 'Step 03',
+    title: 'Get paired with a dedicated developer',
+    body: 'Our admin team reviews your brief, confirms the Naira scope, and assigns an internal specialist who owns your build from day one.',
+    actionText: 'Browse services',
+    actionTo: '/services',
+    featured: false,
   },
   {
-    step: '4',
-    title: 'Track, pay & launch',
-    description:
-      'Watch progress, download deliverables, message your developer, and pay Naira invoices as you go.',
-    linkLabel: 'View my projects →',
-    to: '/client/projects',
-    highlight: true,
+    number: 'Step 04',
+    title: 'Approve milestones, pay & launch',
+    body: 'Track completion percentages, message your developer directly, download deliverables, and settle Naira invoices transparently as each stage ships.',
+    actionText: 'Go to my projects',
+    actionTo: '/client/projects',
+    featured: true,
   },
 ];
 
-const SERVICES = [
+const CAPABILITIES = [
   {
-    tag: 'WEB & SYSTEMS',
-    badge: null,
-    title: 'Custom web applications',
-    starting: 'From ₦850,000',
-    summary:
-      'React frontends, REST APIs and PostgreSQL databases for operations, inventory, bookings and customer workflows.',
-    deliverable: 'Production deployment, source repository and handoff docs',
+    category: 'Web & Internal Systems',
+    price: 'From ₦850,000',
+    title: 'Custom Web Applications',
+    description:
+      'Full-stack React and PostgreSQL platforms built for inventory, bookings, operations, and customer-facing workflows.',
+    deliverables: ['Production deployment', 'Full source repository', 'Handover documentation'],
+    popular: false,
   },
   {
-    tag: 'CLIENT PORTALS',
-    badge: 'MOST POPULAR',
-    title: 'Delivery & billing portals',
-    starting: 'From ₦1,200,000',
-    summary:
-      'Role-based workspaces where clients review deliverables, approve milestones and track invoices without chasing email threads.',
-    deliverable: 'Role access controls, file delivery and invoice ledger',
+    category: 'Client Operations',
+    price: 'From ₦1,200,000',
+    title: 'Client Delivery & Billing Portals',
+    description:
+      'Role-separated portals where your customers review milestones, download files, message your team, and pay Naira invoices.',
+    deliverables: ['Role-based access & RLS', 'Shared file vault', 'Automated invoice ledger'],
+    popular: true,
   },
   {
-    tag: 'POST-LAUNCH',
-    badge: null,
-    title: 'Ongoing care & support',
-    starting: 'Monthly from ₦180,000',
-    summary:
-      'Bug fixes, database maintenance, feature increments and direct engineering response once you’re live.',
-    deliverable: 'Scheduled check-ins, priority tickets and uptime monitoring',
+    category: 'Continuous Care',
+    price: 'From ₦180,000 / mo',
+    title: 'Post-Launch Support & Retainers',
+    description:
+      'Dedicated engineering coverage for feature increments, database tuning, bug fixes, and priority support tickets.',
+    deliverables: ['Priority ticket queue', 'Scheduled health checks', 'Uptime & security updates'],
+    popular: false,
   },
 ];
 
-const TIMELINE_STAGES = [
+const DELIVERY_PHASES = [
   {
-    window: 'DAYS 1 TO 3',
-    stage: 'Scope & estimate',
-    detail: 'Written scope, fixed milestone schedule and NGN quote.',
-    widthPercent: 22,
+    phase: 'Phase 1 • Days 1–3',
+    name: 'Discovery & Naira Quote',
+    summary: 'We review your uploaded brief, lock down screens and database structure, and issue a fixed milestone schedule.',
   },
   {
-    window: 'WEEK 1',
-    stage: 'Architecture & setup',
-    detail: 'A working staging site with sign-in and database.',
-    widthPercent: 32,
+    phase: 'Phase 2 • Week 1',
+    name: 'Foundation & Staging',
+    summary: 'Authentication, role permissions, and core schemas go live on staging so you can test real flows early.',
   },
   {
-    window: 'WEEKS 2 TO 6',
-    stage: 'Iterative build & review',
-    detail:
-      'Each milestone ships to staging. You approve work in the portal, with demos, file uploads and stage sign-offs, and see remaining balances clearly.',
-    widthPercent: 86,
+    phase: 'Phase 3 • Weeks 2–6',
+    name: 'Milestone Sprints & Reviews',
+    summary: 'Features ship in structured increments with portal progress updates, file drops, and direct developer feedback.',
   },
   {
-    window: 'HANDOVER',
-    stage: 'Launch & support',
-    detail: 'Live release, walkthrough and support access.',
-    widthPercent: 36,
+    phase: 'Phase 4 • Handover',
+    name: 'Production Launch & Care',
+    summary: 'Final deployment, credential handover, walkthrough session, and transition into post-launch support.',
   },
 ];
 
 export function HomePage() {
   return (
-    <div>
-      <section className="nx-hero">
-        <div className="nx-container nx-hero-split">
-          <div>
-            <span className="nx-hero-welcome">
-              <i className="nx-hero-dot" />
-              Welcome! Let’s build something great together
-            </span>
-            <h1 className="nx-hero-title">
-              Your idea, built by a team that’s with you every step.
+    <div className="nx-home-v2">
+      {/* 1. Centered Hero + Live 3-Stage Pipeline Showcase */}
+      <section className="nx-v2-hero">
+        <div className="nx-container">
+          <div className="nx-v2-hero-center">
+            <div className="nx-v2-pill">
+              <span className="nx-v2-pill-dot" />
+              Managed Software Engineering for Nigerian Teams
+            </div>
+            <h1 className="nx-v2-title">
+              Ship custom software without managing freelancers.
             </h1>
-            <p className="nx-hero-sub">
-              Custom web apps and client portals for Nigerian businesses. Most projects ship in 3 to 8
-              weeks, with one dedicated developer and Naira billing you can follow.
+            <p className="nx-v2-lead">
+              Submit your project brief and roadmap in one portal. NEXORA assigns a dedicated
+              engineer, tracks every milestone in real time, and keeps Naira billing crystal clear
+              from kickoff to launch.
             </p>
-            <div className="nx-row" style={{ flexWrap: 'wrap' }}>
+            <div className="nx-v2-actions">
               <Link to="/register">
-                <Button variant="primary">Create your free account</Button>
+                <Button variant="primary">Create Free Client Account</Button>
               </Link>
               <Link to="/contact">
-                <Button variant="dark-outline">Get a NGN quote</Button>
+                <Button variant="dark-outline">Request a NGN Estimate</Button>
               </Link>
             </div>
-            <p className="nx-hero-meta">
-              Sign-up takes under a minute. No commitment until you approve your quote.
-            </p>
+            <div className="nx-v2-trust-row">
+              <span>3–8 week typical delivery</span>
+              <span>•</span>
+              <span>Dedicated developer per build</span>
+              <span>•</span>
+              <span>Transparent Naira milestones</span>
+            </div>
           </div>
 
-          <div className="nx-hero-frame" aria-label="Example NEXORA client project workspace">
-            <div className="nx-frame-bar">
-              <span className="nx-frame-dots">
-                <i />
-                <i />
-                <i />
-              </span>
-              <span className="nx-frame-url">
-                usenexora-hq.vercel.app/client/projects/kano-pay
-              </span>
+          {/* 3-Column Live Agency Workflow Card */}
+          <div className="nx-v2-pipeline" aria-label="How NEXORA connects clients, admins, and developers">
+            <div className="nx-v2-pipe-card">
+              <div className="nx-v2-pipe-top">
+                <span className="nx-v2-role-tag is-client">1. Client Portal</span>
+                <span className="nx-v2-pipe-time">Submitted</span>
+              </div>
+              <div className="nx-v2-pipe-heading">Logistics &amp; Fleet Tracker</div>
+              <p className="nx-v2-pipe-text">
+                Brief uploaded with <strong>Product_Roadmap_v2.pdf</strong> • Target budget ₦1,450,000
+              </p>
             </div>
 
-            <div className="nx-frame-body">
-              <div className="nx-row-between" style={{ marginBottom: 12 }}>
-                <div>
-                  <div className="nx-frame-eyebrow">ACTIVE CLIENT BUILD</div>
-                  <div className="nx-frame-project">Vendor &amp; Invoice Portal</div>
-                </div>
-                <StatusPill status="in_progress" />
+            <div className="nx-v2-pipe-card">
+              <div className="nx-v2-pipe-top">
+                <span className="nx-v2-role-tag is-admin">2. Admin Triage</span>
+                <span className="nx-v2-pipe-time">Approved</span>
               </div>
+              <div className="nx-v2-pipe-heading">Assigned to Lead Engineer</div>
+              <p className="nx-v2-pipe-text">
+                Scope verified, milestone schedule locked, and workspace unlocked for delivery.
+              </p>
+            </div>
 
-              <div className="nx-frame-progress-wrap">
-                <div className="nx-row-between" style={{ marginBottom: 6 }}>
-                  <span className="nx-frame-muted">Milestone 3 of 4: Payment Ledger</span>
-                  <strong style={{ color: '#0f172a', fontSize: '0.85rem' }}>75%</strong>
-                </div>
-                <div className="nx-frame-track">
-                  <div className="nx-frame-fill" style={{ width: '75%' }} />
-                </div>
+            <div className="nx-v2-pipe-card is-active">
+              <div className="nx-v2-pipe-top">
+                <span className="nx-v2-role-tag is-dev">3. Live Build</span>
+                <span className="nx-v2-pipe-pct">75% Complete</span>
               </div>
-
-              <div className="nx-frame-dev-note">
-                <div className="nx-frame-dev-label">Your developer</div>
-                <p className="nx-frame-dev-text">
-                  “Milestone 3 is ready for your review. Take a look when you’re free!”
-                </p>
+              <div className="nx-v2-pipe-heading">Milestone 3 Ready for Review</div>
+              <div className="nx-v2-meter">
+                <div className="nx-v2-meter-fill" style={{ width: '75%' }} />
               </div>
-
-              <div className="nx-frame-list">
-                <div className="nx-frame-item">
-                  <span>Invoice #INV-014 (₦450,000)</span>
-                  <span className="nx-frame-done">Paid</span>
-                </div>
-                <div className="nx-frame-item">
-                  <span>Exportable receipt PDF</span>
-                  <span className="nx-frame-pending">In review</span>
-                </div>
-              </div>
-
-              <div className="nx-frame-receipt">
-                <span className="nx-frame-receipt-badge">Payment received</span>
-                <strong>₦450,000 · INV-014</strong>
-              </div>
+              <p className="nx-v2-pipe-text">
+                Staging build uploaded • Invoice #INV-014 (₦450,000) verified
+              </p>
             </div>
           </div>
         </div>
       </section>
 
-      <section id="how-it-works" className="nx-journey-band">
-        <div className="nx-container nx-section nx-stack-lg">
-          <div style={{ textAlign: 'center', maxWidth: 640, margin: '0 auto' }}>
-            <div className="nx-eyebrow-center">YOUR JOURNEY</div>
-            <h2 className="nx-section-heading nx-heading-light">
-              From first hello to launch day in four steps
-            </h2>
-            <p className="nx-journey-sub">
-              Each step leads straight into the next, and we guide you through all of them.
-            </p>
+      {/* 2. Client Onboarding Bento Grid */}
+      <section id="how-it-works" className="nx-container nx-section nx-stack-lg">
+        <div className="nx-v2-section-head">
+          <div>
+            <span className="nx-v2-kicker">Client Onboarding Guide</span>
+            <h2 className="nx-section-heading">Four steps from signup to live software</h2>
           </div>
+          <Link to="/login">
+            <Button variant="secondary" size="sm">
+              Existing Client? Sign In →
+            </Button>
+          </Link>
+        </div>
 
-          <div className="nx-steps-grid">
-            {JOURNEY_STEPS.map((item, idx) => (
-              <div key={item.step} className="nx-step-col">
-                <div className="nx-step-connector-row">
-                  <span className={`nx-step-num ${item.highlight ? 'is-highlight' : ''}`}>
-                    {item.step}
-                  </span>
-                  {idx < JOURNEY_STEPS.length - 1 && (
-                    <span className="nx-step-line" aria-hidden="true" />
-                  )}
-                </div>
-
-                <article className={`nx-step-card ${item.highlight ? 'is-highlight' : ''}`}>
-                  <div>
-                    <h3 className="nx-step-title">{item.title}</h3>
-                    <p className="nx-step-desc">{item.description}</p>
-                  </div>
-                  <Link
-                    to={item.to}
-                    className={`nx-step-link ${item.highlight ? 'is-highlight' : ''}`}
-                  >
-                    {item.linkLabel}
-                  </Link>
-                </article>
+        <div className="nx-v2-bento">
+          {ONBOARDING_STEPS.map((item) => (
+            <article
+              key={item.number}
+              className={`nx-v2-bento-card ${item.featured ? 'is-featured' : ''}`}
+            >
+              <div className="nx-row-between">
+                <span className="nx-v2-step-badge">{item.number}</span>
+                <Link to={item.actionTo} className="nx-v2-step-cta">
+                  {item.actionText} →
+                </Link>
               </div>
-            ))}
-          </div>
+              <div>
+                <h3 className="nx-v2-card-title">{item.title}</h3>
+                <p className="nx-v2-card-body">{item.body}</p>
+              </div>
+            </article>
+          ))}
         </div>
       </section>
 
+      {/* 3. Split Capability & Naira Pricing Section */}
       <section id="what-we-build" className="nx-surface-band">
-        <div className="nx-container nx-section nx-stack-lg">
-          <div className="nx-row-between">
-            <div>
-              <div className="nx-eyebrow-accent">WHAT WE BUILD</div>
-              <h2 className="nx-section-heading">Clear Naira prices before you commit</h2>
+        <div className="nx-container nx-section">
+          <div className="nx-v2-split-layout">
+            <div className="nx-v2-split-aside">
+              <span className="nx-v2-kicker">What We Build</span>
+              <h2 className="nx-section-heading" style={{ marginBottom: 12 }}>
+                Fixed Naira pricing with clear deliverables
+              </h2>
+              <p className="nx-muted" style={{ margin: '0 0 20px' }}>
+                Every engagement starts with a written scope, clear milestone breakdowns, and
+                transparent NGN pricing before engineering begins.
+              </p>
+              <div className="nx-row" style={{ flexWrap: 'wrap' }}>
+                <Link to="/services">
+                  <Button variant="primary" size="sm">
+                    Compare Full Packages
+                  </Button>
+                </Link>
+                <Link to="/portfolio">
+                  <Button variant="secondary" size="sm">
+                    View Case Studies
+                  </Button>
+                </Link>
+              </div>
             </div>
-            <Link to="/services">
-              <Button variant="secondary" size="sm">
-                Full scope &amp; pricing →
-              </Button>
-            </Link>
-          </div>
 
-          <div className="nx-grid-3">
-            {SERVICES.map((svc) => (
-              <article
-                key={svc.title}
-                className={`nx-service-panel ${svc.badge ? 'is-featured' : ''}`}
-              >
-                <div>
-                  <div className="nx-row-between" style={{ marginBottom: 12 }}>
-                    <span className="nx-service-tag">{svc.tag}</span>
-                    {svc.badge && (
-                      <span className="nx-popular-badge">{svc.badge}</span>
-                    )}
+            <div className="nx-stack-md">
+              {CAPABILITIES.map((cap) => (
+                <article
+                  key={cap.title}
+                  className={`nx-v2-offer-card ${cap.popular ? 'is-popular' : ''}`}
+                >
+                  <div className="nx-row-between" style={{ marginBottom: 8 }}>
+                    <div className="nx-row" style={{ gap: 8 }}>
+                      <span className="nx-v2-offer-cat">{cap.category}</span>
+                      {cap.popular && <span className="nx-v2-popular-tag">Most Requested</span>}
+                    </div>
+                    <span className="nx-v2-offer-price">{cap.price}</span>
                   </div>
                   <h3 className="nx-card-title" style={{ fontSize: '1.15rem' }}>
-                    {svc.title}
+                    {cap.title}
                   </h3>
-                  <div className="nx-service-price-big">{svc.starting}</div>
-                  <p className="nx-muted" style={{ margin: '0 0 16px', fontSize: '0.94rem' }}>
-                    {svc.summary}
+                  <p className="nx-muted" style={{ margin: '0 0 14px', fontSize: '0.94rem' }}>
+                    {cap.description}
                   </p>
-                </div>
-                <div className="nx-service-footer">
-                  <span>Includes:</span> {svc.deliverable}
-                </div>
-              </article>
-            ))}
+                  <div className="nx-v2-chips">
+                    {cap.deliverables.map((del) => (
+                      <span key={del} className="nx-v2-chip">
+                        ✓ {del}
+                      </span>
+                    ))}
+                  </div>
+                </article>
+              ))}
+            </div>
           </div>
         </div>
       </section>
 
+      {/* 4. 4-Column Execution Schedule */}
       <section id="timeline" className="nx-container nx-section nx-stack-lg">
         <div>
-          <div className="nx-eyebrow-accent">DELIVERY TIMELINE</div>
-          <h2 className="nx-section-heading">You’ll always know what’s next</h2>
-          <p className="nx-muted" style={{ margin: '4px 0 0' }}>
-            Bars are sized to how long each stage usually takes.
-          </p>
+          <span className="nx-v2-kicker">Execution Cadence</span>
+          <h2 className="nx-section-heading">How your project moves forward each week</h2>
         </div>
 
-        <div className="nx-bars-list">
-          {TIMELINE_STAGES.map((stage) => (
-            <div key={stage.stage} className="nx-bar-row">
-              <div className="nx-bar-meta">
-                <div className="nx-bar-window">{stage.window}</div>
-                <div className="nx-bar-title">{stage.stage}</div>
-              </div>
-              <div className="nx-bar-track-wrap">
-                <div
-                  className="nx-bar-fill"
-                  style={{ width: `${stage.widthPercent}%` }}
-                >
-                  <span>{stage.detail}</span>
-                </div>
-              </div>
+        <div className="nx-grid-4">
+          {DELIVERY_PHASES.map((p) => (
+            <div key={p.phase} className="nx-v2-phase-card">
+              <div className="nx-v2-phase-tag">{p.phase}</div>
+              <h3 className="nx-card-title">{p.name}</h3>
+              <p className="nx-muted" style={{ margin: 0, fontSize: '0.9rem' }}>
+                {p.summary}
+              </p>
             </div>
           ))}
         </div>
       </section>
 
-      <section className="nx-container" style={{ paddingTop: 12 }}>
+      {/* 5. Closing Conversion Banner */}
+      <section className="nx-container" style={{ paddingTop: 8 }}>
         <div className="nx-cta-banner">
           <div className="nx-row-between">
             <div style={{ maxWidth: 560 }}>
               <h2 style={{ margin: '0 0 8px', fontSize: '1.6rem', color: '#ffffff' }}>
-                Have a workflow or internal tool to ship?
+                Ready to turn your brief into a live product?
               </h2>
               <p style={{ margin: 0, color: '#cbd5e1', fontSize: '0.96rem' }}>
-                Open a free client account to share your brief, or message us directly for a
-                tailored Naira estimate. We’d love to hear your idea.
+                Open your client account in seconds, upload your project requirements, and let our
+                team handle the engineering.
               </p>
             </div>
             <div className="nx-row" style={{ flexWrap: 'wrap' }}>
               <Link to="/register">
-                <Button variant="primary">Create client account</Button>
+                <Button variant="primary">Get Started as a Client</Button>
               </Link>
-              <Link to="/portfolio">
-                <Button variant="dark-outline">See past work</Button>
+              <Link to="/contact">
+                <Button variant="dark-outline">Talk to Our Team</Button>
               </Link>
             </div>
           </div>
