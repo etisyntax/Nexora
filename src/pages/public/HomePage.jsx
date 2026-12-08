@@ -70,33 +70,29 @@ const DELIVERY_PHASES = [
   {
     phase: 'Phase 1 • Days 1–3',
     name: 'Discovery & Naira Quote',
-    summary:
-      'We review your uploaded brief, lock down screens and database structure, and issue a fixed milestone schedule.',
+    summary: 'We review your uploaded brief, lock down screens and database structure, and issue a fixed milestone schedule.',
   },
   {
     phase: 'Phase 2 • Week 1',
     name: 'Foundation & Staging',
-    summary:
-      'Authentication, role permissions, and core schemas go live on staging so you can test real flows early.',
+    summary: 'Authentication, role permissions, and core schemas go live on staging so you can test real flows early.',
   },
   {
     phase: 'Phase 3 • Weeks 2–6',
     name: 'Milestone Sprints & Reviews',
-    summary:
-      'Features ship in structured increments with portal progress updates, file drops, and direct developer feedback.',
+    summary: 'Features ship in structured increments with portal progress updates, file drops, and direct developer feedback.',
   },
   {
     phase: 'Phase 4 • Handover',
     name: 'Production Launch & Care',
-    summary:
-      'Final deployment, credential handover, walkthrough session, and transition into post-launch support.',
+    summary: 'Final deployment, credential handover, walkthrough session, and transition into post-launch support.',
   },
 ];
 
 export function HomePage() {
   return (
     <div className="nx-home-v2">
-      {/* 1. Centered Hero + 2-Stage Pipeline */}
+      {/* 1. Centered Hero + Live 3-Stage Pipeline Showcase */}
       <section className="nx-v2-hero">
         <div className="nx-container">
           <div className="nx-v2-hero-center">
@@ -129,7 +125,8 @@ export function HomePage() {
             </div>
           </div>
 
-          <div className="nx-grid-2" aria-label="How NEXORA connects clients and admins">
+          {/* 3-Column Live Agency Workflow Card */}
+          <div className="nx-v2-pipeline" aria-label="How NEXORA connects clients, admins, and developers">
             <div className="nx-v2-pipe-card">
               <div className="nx-v2-pipe-top">
                 <span className="nx-v2-role-tag is-client">1. Client Portal</span>
@@ -149,6 +146,20 @@ export function HomePage() {
               <div className="nx-v2-pipe-heading">Assigned to Lead Engineer</div>
               <p className="nx-v2-pipe-text">
                 Scope verified, milestone schedule locked, and workspace unlocked for delivery.
+              </p>
+            </div>
+
+            <div className="nx-v2-pipe-card is-active">
+              <div className="nx-v2-pipe-top">
+                <span className="nx-v2-role-tag is-dev">3. Live Build</span>
+                <span className="nx-v2-pipe-pct">75% Complete</span>
+              </div>
+              <div className="nx-v2-pipe-heading">Milestone 3 Ready for Review</div>
+              <div className="nx-v2-meter">
+                <div className="nx-v2-meter-fill" style={{ width: '75%' }} />
+              </div>
+              <p className="nx-v2-pipe-text">
+                Staging build uploaded • Invoice #INV-014 (₦450,000) verified
               </p>
             </div>
           </div>
