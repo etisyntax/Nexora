@@ -1696,6 +1696,145 @@ img {
   margin-bottom: 8px;
 }
 
+/* =========================================================
+   ANIMATED SEQUENTIAL 4-STEP FLOW (HOW IT WORKS)
+   ========================================================= */
+
+.nx-flow-track {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.nx-flow-node {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.nx-flow-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.nx-flow-badge {
+  width: 38px;
+  height: 38px;
+  border-radius: 999px;
+  background: var(--nx-dark);
+  color: #ffffff;
+  font-size: 0.85rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  animation: nxStepPulse 6s infinite ease-in-out;
+  animation-delay: calc(var(--step-index) * 1.5s);
+}
+
+.nx-flow-connector {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  position: relative;
+  height: 4px;
+  background: var(--nx-border);
+  border-radius: 999px;
+}
+
+.nx-flow-connector-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 0%;
+  background: linear-gradient(90deg, var(--nx-primary), var(--nx-accent));
+  border-radius: 999px;
+  animation: nxLineFill 6s infinite ease-in-out;
+  animation-delay: calc(var(--step-index) * 1.5s);
+}
+
+.nx-flow-arrow {
+  position: absolute;
+  right: -2px;
+  font-size: 1rem;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--nx-accent-dark);
+  animation: nxArrowNudge 6s infinite ease-in-out;
+  animation-delay: calc(var(--step-index) * 1.5s);
+}
+
+.nx-flow-card {
+  flex: 1;
+  background: var(--nx-surface);
+  border: 1px solid var(--nx-border);
+  border-radius: 14px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 16px;
+  box-shadow: var(--nx-shadow-sm);
+  animation: nxCardHighlight 6s infinite ease-in-out;
+  animation-delay: calc(var(--step-index) * 1.5s);
+}
+
+@keyframes nxStepPulse {
+  0%, 100% {
+    background: var(--nx-dark);
+    transform: scale(1);
+    box-shadow: none;
+  }
+  12%, 25% {
+    background: var(--nx-primary);
+    transform: scale(1.08);
+    box-shadow: 0 0 0 5px var(--nx-primary-soft);
+  }
+}
+
+@keyframes nxLineFill {
+  0%, 5% {
+    width: 0%;
+  }
+  20%, 32% {
+    width: 100%;
+  }
+  45%, 100% {
+    width: 0%;
+  }
+}
+
+@keyframes nxArrowNudge {
+  0%, 100% {
+    transform: translateX(0);
+    color: var(--nx-text-light);
+  }
+  18%, 28% {
+    transform: translateX(4px);
+    color: var(--nx-accent);
+  }
+}
+
+@keyframes nxCardHighlight {
+  0%, 100% {
+    border-color: var(--nx-border);
+  }
+  12%, 25% {
+    border-color: var(--nx-primary);
+    box-shadow: var(--nx-shadow-md);
+  }
+}
+
+@media (max-width: 960px) {
+  .nx-flow-track {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 900px) {
   .nx-v2-pipeline,
   .nx-v2-split-layout {
@@ -1706,5 +1845,15 @@ img {
 @media (max-width: 768px) {
   .nx-v2-bento {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 560px) {
+  .nx-flow-track {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .nx-flow-connector {
+    display: none;
   }
 }
