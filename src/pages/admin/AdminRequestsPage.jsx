@@ -3,6 +3,7 @@ import { Button, Card, DataTable, StatusPill } from '../../components/ui/Primiti
 import { useAuth } from '../../context/AuthContext';
 import { supabase } from '../../lib/supabase';
 import { formatDate, formatNaira } from '../../lib/formatters';
+import { formatRequestStatus } from '../client/ClientRequestsPage';
 
 export function AdminRequestsPage() {
   const { user } = useAuth();
@@ -39,13 +40,57 @@ export function AdminRequestsPage() {
     void loadData();
   }, []);
 
-  const openTriage = (req) => {
+  const openTriage = async (req) => {
     setSelectedRequest(req);
     setAssignedEmployeeId(employees[0]?.id || '');
     setAgreedBudget(req.estimated_budget != null ? String(req.estimated_budget) : '');
     setReviewerNotes(req.reviewer_notes || '');
     setErrorMsg('');
     setStatusMsg('');
+
+    // Move newly submitted requests into "Pending for Approval" when opened for review
+    if (req.status === 'request_submitted' || req.status === 'submitted') {
+      const { error } = await supabase
+        .from('project_requests')
+        .update({
+          status: 'pending_for_approval',
+          reviewed_by: user?.id || null,
+          reviewed_at: new Date().toISOString(),
+        })
+        .eq('id', req.id);
+
+      if (!error) {
+        setSelectedRequest((prev) => (prev ? { ...prev, status: 'pending_for_approval' } : null));
+        await loadData();
+      }
+    }
+  };
+
+  const handleMarkSeen = async () => {
+    if (!selectedRequest || !user?.id) return;
+    setBusy(true);
+    setErrorMsg('');
+    setStatusMsg('');
+
+    const { error } = await supabase
+      .from('project_requests')
+      .update({
+        status: 'seen',
+        reviewer_notes: reviewerNotes.trim() || null,
+        reviewed_by: user.id,
+        reviewed_at: new Date().toISOString(),
+      })
+      .eq('id', selectedRequest.id);
+
+    setBusy(false);
+    if (error) {
+      setErrorMsg(error.message);
+      return;
+    }
+
+    setStatusMsg('Request marked as Seen.');
+    setSelectedRequest(null);
+    await loadData();
   };
 
   const handleApproveAndCreateProject = async () => {
@@ -147,7 +192,11 @@ export function AdminRequestsPage() {
               r.estimated_budget != null ? formatNaira(r.estimated_budget) : '—',
           },
           { key: 'deadline', label: 'Deadline', render: (r) => formatDate(r.preferred_deadline) },
-          { key: 'status', label: 'Status', render: (r) => <StatusPill status={r.status} /> },
+          {
+            key: 'status',
+            label: 'Status',
+            render: (r) => <StatusPill status={r.status} label={formatRequestStatus(r.status)} />,
+          },
           {
             key: 'action',
             label: '',
@@ -165,9 +214,14 @@ export function AdminRequestsPage() {
       {selectedRequest && (
         <Card className="nx-stack-md" style={{ maxWidth: 640 }}>
           <div className="nx-row-between">
-            <h2 className="nx-card-title" style={{ margin: 0 }}>
-              Review: {selectedRequest.title}
-            </h2>
+            <div>
+              <h2 className="nx-card-title" style={{ margin: 0 }}>
+                Review: {selectedRequest.title}
+              </h2>
+              <div className="nx-small" style={{ marginTop: 4 }}>
+                Current status: <strong>{formatRequestStatus(selectedRequest.status)}</strong>
+              </div>
+            </div>
             <Button size="sm" variant="ghost" onClick={() => setSelectedRequest(null)}>
               Close
             </Button>
@@ -223,13 +277,16 @@ export function AdminRequestsPage() {
             />
           </div>
 
-          <div className="nx-row">
+          <div className="nx-row" style={{ flexWrap: 'wrap' }}>
             <Button
               variant="primary"
               disabled={busy || Boolean(selectedRequest.converted_project_id)}
               onClick={handleApproveAndCreateProject}
             >
               Approve &amp; Create Project
+            </Button>
+            <Button variant="secondary" disabled={busy} onClick={handleMarkSeen}>
+              Mark as Seen
             </Button>
             <Button variant="danger" disabled={busy} onClick={handleReject}>
               Reject

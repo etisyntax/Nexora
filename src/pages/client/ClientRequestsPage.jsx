@@ -22,7 +22,7 @@ export function ClientRequestsPage() {
     const [reqRes, srvRes] = await Promise.all([
       supabase
         .from('project_requests')
-        .select('id, title, status, services(title)')
+        .select('id, title, status, reviewer_notes, services(title)')
         .eq('client_id', user.id)
         .order('created_at', { ascending: false }),
       supabase.from('services').select('id, title').eq('is_active', true),
@@ -97,7 +97,16 @@ export function ClientRequestsPage() {
   const columns = [
     { key: 'title', label: 'Request', render: (r) => <strong>{r.title}</strong> },
     { key: 'service', label: 'Service', render: (r) => r.services?.title || '—' },
-    { key: 'status', label: 'Status', render: (r) => <StatusPill status={r.status} /> },
+    {
+      key: 'status',
+      label: 'Status',
+      render: (r) => <StatusPill status={r.status} label={formatRequestStatus(r.status)} />,
+    },
+    {
+      key: 'notes',
+      label: 'Team Note',
+      render: (r) => <span className="nx-small">{r.reviewer_notes || '—'}</span>,
+    },
   ];
 
   return (
@@ -206,4 +215,18 @@ export function ClientRequestsPage() {
       </Card>
     </div>
   );
+}
+
+export function formatRequestStatus(status) {
+  const map = {
+    request_submitted: 'Submitted',
+    submitted: 'Submitted',
+    pending_for_approval: 'Pending for Approval',
+    pending_approval: 'Pending for Approval',
+    in_review: 'Pending for Approval',
+    seen: 'Seen',
+    approved: 'Approved',
+    rejected: 'Rejected',
+  };
+  return map[status] || status || 'Submitted';
 }
