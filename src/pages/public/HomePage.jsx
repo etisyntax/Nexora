@@ -1,38 +1,34 @@
 import { Link } from 'react-router-dom';
 import { Button } from '../../components/ui/Primitives';
 
-const ONBOARDING_STEPS = [
+const STEPS = [
   {
-    number: 'Step 01',
+    step: '01',
     title: 'Create your account',
     body: 'Sign up in seconds to open your private client portal.',
-    actionText: 'Register',
-    actionTo: '/register',
-    featured: false,
+    linkLabel: 'Register',
+    to: '/register',
   },
   {
-    number: 'Step 02',
+    step: '02',
     title: 'Send your brief',
-    body: 'Pick a service, attach your roadmap, and set your Naira budget.',
-    actionText: 'New request',
-    actionTo: '/client/requests',
-    featured: false,
+    body: 'Pick a service, upload your roadmap, and set your budget.',
+    linkLabel: 'New request',
+    to: '/client/requests',
   },
   {
-    number: 'Step 03',
+    step: '03',
     title: 'Get matched',
     body: 'We review your scope and assign a dedicated developer.',
-    actionText: 'Services',
-    actionTo: '/services',
-    featured: false,
+    linkLabel: 'Services',
+    to: '/services',
   },
   {
-    number: 'Step 04',
+    step: '04',
     title: 'Track, pay & launch',
-    body: 'Follow milestones, download files, and pay invoices in one place.',
-    actionText: 'My projects',
-    actionTo: '/client/projects',
-    featured: true,
+    body: 'Follow progress, download files, and pay invoices in one place.',
+    linkLabel: 'My projects',
+    to: '/client/projects',
   },
 ];
 
@@ -63,122 +59,91 @@ const CAPABILITIES = [
   },
 ];
 
-const DELIVERY_PHASES = [
+const WHY_NEXORA = [
   {
-    phase: 'Days 1–3',
-    name: 'Scope & Quote',
-    summary: 'Fixed Naira quote and milestone schedule.',
+    tag: 'Direct Ownership',
+    title: 'One dedicated developer',
+    body: 'No chasing random freelancers. Our admin team pairs your project with a vetted engineer who owns the build.',
   },
   {
-    phase: 'Week 1',
-    name: 'Core Setup',
-    summary: 'Auth, roles, and database live on staging.',
+    tag: 'Full Visibility',
+    title: 'One shared workspace',
+    body: 'Track completion progress, download deliverables, and message your developer directly without scattered chats.',
   },
   {
-    phase: 'Weeks 2–6',
-    name: 'Build & Review',
-    summary: 'Weekly progress drops, files, and feedback.',
-  },
-  {
-    phase: 'Handover',
-    name: 'Launch & Care',
-    summary: 'Production release, files, and ongoing support.',
+    tag: 'Clear Billing',
+    title: 'Transparent Naira invoices',
+    body: 'View agreed budgets, pay milestone invoices in NGN, and keep every payment receipt organized in your portal.',
   },
 ];
 
 export function HomePage() {
   return (
     <div className="nx-home-v2">
-      {/* 1. Hero + 2-Stage Workflow */}
-      <section className="nx-v2-hero">
+      {/* 1. Clean Hero */}
+      <section className="nx-v2-hero" style={{ padding: '72px 0' }}>
         <div className="nx-container">
-          <div className="nx-v2-hero-center">
+          <div className="nx-v2-hero-center" style={{ marginBottom: 0 }}>
             <h1 className="nx-v2-title">
-              Ship custom software without managing freelancers.
+              Custom software built around your business.
             </h1>
             <p className="nx-v2-lead">
-              Submit your brief, get a dedicated engineer, and track milestones and Naira billing in
-              one portal.
+              Submit your project brief, get paired with a developer, and manage progress, files,
+              and Naira invoices from one portal.
             </p>
             <div className="nx-v2-actions">
               <Link to="/register">
                 <Button variant="primary">Create Client Account</Button>
               </Link>
-              <Link to="/contact">
-                <Button variant="dark-outline">Get a NGN Quote</Button>
+              <Link to="/login">
+                <Button variant="dark-outline">Sign In</Button>
               </Link>
-            </div>
-            <div className="nx-v2-trust-row">
-              <span>3–8 week delivery</span>
-              <span>•</span>
-              <span>Dedicated engineer</span>
-              <span>•</span>
-              <span>Naira milestones</span>
-            </div>
-          </div>
-
-          <div className="nx-grid-2" aria-label="How NEXORA connects clients and admins">
-            <div className="nx-v2-pipe-card">
-              <div className="nx-v2-pipe-top">
-                <span className="nx-v2-role-tag is-client">1. Client Portal</span>
-                <span className="nx-v2-pipe-time">Submitted</span>
-              </div>
-              <div className="nx-v2-pipe-heading">Logistics &amp; Fleet Tracker</div>
-              <p className="nx-v2-pipe-text">
-                <strong>Product_Roadmap_v2.pdf</strong> attached • Budget ₦1,450,000
-              </p>
-            </div>
-
-            <div className="nx-v2-pipe-card">
-              <div className="nx-v2-pipe-top">
-                <span className="nx-v2-role-tag is-admin">2. Admin Review</span>
-                <span className="nx-v2-pipe-time">Approved</span>
-              </div>
-              <div className="nx-v2-pipe-heading">Assigned to Lead Engineer</div>
-              <p className="nx-v2-pipe-text">
-                Scope confirmed and workspace unlocked for delivery.
-              </p>
             </div>
           </div>
         </div>
       </section>
 
-      {/* 2. Client Onboarding */}
+      {/* 2. How It Works — Sequential Animated Flow */}
       <section id="how-it-works" className="nx-container nx-section nx-stack-lg">
         <div className="nx-v2-section-head">
           <div>
             <span className="nx-v2-kicker">How It Works</span>
             <h2 className="nx-section-heading">Four steps from signup to launch</h2>
           </div>
-          <Link to="/login">
-            <Button variant="secondary" size="sm">
-              Sign In →
-            </Button>
-          </Link>
         </div>
 
-        <div className="nx-v2-bento">
-          {ONBOARDING_STEPS.map((item) => (
-            <article
-              key={item.number}
-              className={`nx-v2-bento-card ${item.featured ? 'is-featured' : ''}`}
+        <div className="nx-flow-track">
+          {STEPS.map((item, index) => (
+            <div
+              key={item.step}
+              className="nx-flow-node"
+              style={{ '--step-index': index }}
             >
-              <div className="nx-row-between">
-                <span className="nx-v2-step-badge">{item.number}</span>
-                <Link to={item.actionTo} className="nx-v2-step-cta">
-                  {item.actionText} →
+              <div className="nx-flow-head">
+                <span className="nx-flow-badge">{item.step}</span>
+                {index < STEPS.length - 1 && (
+                  <div className="nx-flow-connector" aria-hidden="true">
+                    <span className="nx-flow-connector-fill" />
+                    <span className="nx-flow-arrow">→</span>
+                  </div>
+                )}
+              </div>
+
+              <article className="nx-flow-card">
+                <div>
+                  <h3 className="nx-v2-card-title">{item.title}</h3>
+                  <p className="nx-v2-card-body">{item.body}</p>
+                </div>
+                <Link to={item.to} className="nx-v2-step-cta">
+                  {item.linkLabel} →
                 </Link>
-              </div>
-              <div>
-                <h3 className="nx-v2-card-title">{item.title}</h3>
-                <p className="nx-v2-card-body">{item.body}</p>
-              </div>
-            </article>
+              </article>
+            </div>
           ))}
         </div>
       </section>
 
-      {/* 3. What We Build */}
+      {/* 3. What We Build (No Past Work / Full Pricing buttons) */}
       <section id="what-we-build" className="nx-surface-band">
         <div className="nx-container nx-section">
           <div className="nx-v2-split-layout">
@@ -187,21 +152,9 @@ export function HomePage() {
               <h2 className="nx-section-heading" style={{ marginBottom: 12 }}>
                 Clear Naira pricing before we start
               </h2>
-              <p className="nx-muted" style={{ margin: '0 0 20px' }}>
+              <p className="nx-muted" style={{ margin: 0 }}>
                 Fixed scopes, clear deliverables, and milestone billing in NGN.
               </p>
-              <div className="nx-row" style={{ flexWrap: 'wrap' }}>
-                <Link to="/services">
-                  <Button variant="primary" size="sm">
-                    Full Pricing
-                  </Button>
-                </Link>
-                <Link to="/portfolio">
-                  <Button variant="secondary" size="sm">
-                    Past Work
-                  </Button>
-                </Link>
-              </div>
             </div>
 
             <div className="nx-stack-md">
@@ -237,20 +190,20 @@ export function HomePage() {
         </div>
       </section>
 
-      {/* 4. Timeline */}
-      <section id="timeline" className="nx-container nx-section nx-stack-lg">
+      {/* 4. Why NEXORA (Replaces Timeline) */}
+      <section className="nx-container nx-section nx-stack-lg">
         <div>
-          <span className="nx-v2-kicker">Timeline</span>
-          <h2 className="nx-section-heading">From kickoff to launch</h2>
+          <span className="nx-v2-kicker">Why NEXORA</span>
+          <h2 className="nx-section-heading">Built for smooth client delivery</h2>
         </div>
 
-        <div className="nx-grid-4">
-          {DELIVERY_PHASES.map((p) => (
-            <div key={p.phase} className="nx-v2-phase-card">
-              <div className="nx-v2-phase-tag">{p.phase}</div>
-              <h3 className="nx-card-title">{p.name}</h3>
-              <p className="nx-muted" style={{ margin: 0, fontSize: '0.9rem' }}>
-                {p.summary}
+        <div className="nx-grid-3">
+          {WHY_NEXORA.map((item) => (
+            <div key={item.title} className="nx-v2-phase-card">
+              <div className="nx-v2-phase-tag">{item.tag}</div>
+              <h3 className="nx-card-title">{item.title}</h3>
+              <p className="nx-muted" style={{ margin: 0, fontSize: '0.92rem' }}>
+                {item.body}
               </p>
             </div>
           ))}
