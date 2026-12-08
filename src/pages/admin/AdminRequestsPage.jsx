@@ -10,6 +10,7 @@ export function AdminRequestsPage() {
   const [requests, setRequests] = useState([]);
   const [employees, setEmployees] = useState([]);
   const [activeCountsByEmp, setActiveCountsByEmp] = useState({});
+  const [projectEmpById, setProjectEmpById] = useState({});
   const [selectedRequest, setSelectedRequest] = useState(null);
   const [assignedEmployeeId, setAssignedEmployeeId] = useState('');
   const [agreedBudget, setAgreedBudget] = useState('');
@@ -34,7 +35,7 @@ export function AdminRequestsPage() {
         .order('full_name', { ascending: true }),
       supabase
         .from('projects')
-        .select('assigned_employee_id, status, is_archived')
+        .select('id, assigned_employee_id, status, is_archived')
         .eq('is_archived', false),
     ]);
 
@@ -42,12 +43,15 @@ export function AdminRequestsPage() {
     setEmployees(empRes.data || []);
 
     const counts = {};
+    const empMap = {};
     for (const proj of prjRes.data || []) {
+      empMap[proj.id] = proj.assigned_employee_id || '';
       if (proj.assigned_employee_id && proj.status !== 'completed') {
         counts[proj.assigned_employee_id] = (counts[proj.assigned_employee_id] || 0) + 1;
       }
     }
     setActiveCountsByEmp(counts);
+    setProjectEmpById(empMap);
   };
 
   useEffect(() => {
@@ -56,7 +60,9 @@ export function AdminRequestsPage() {
 
   const openTriage = async (req) => {
     setSelectedRequest(req);
-    setAssignedEmployeeId('');
+    setAssignedEmployeeId(
+      req.converted_project_id ? projectEmpById[req.converted_project_id] || '' : ''
+    );
     setAgreedBudget(req.estimated_budget != null ? String(req.estimated_budget) : '');
     setReviewerNotes(req.reviewer_notes || '');
     setErrorMsg('');
@@ -102,6 +108,43 @@ export function AdminRequestsPage() {
     }
 
     setStatusMsg('Request marked as Seen.');
+    setSelectedRequest(null);
+    await loadData();
+  };
+
+  const handleReassignEmployee = async () => {
+    if (!selectedRequest?.converted_project_id || !user?.id) return;
+    setBusy(true);
+    setErrorMsg('');
+    setStatusMsg('');
+
+    const { error: projErr } = await supabase
+      .from('projects')
+      .update({ assigned_employee_id: assignedEmployeeId || null })
+      .eq('id', selectedRequest.converted_project_id);
+
+    if (projErr) {
+      setBusy(false);
+      setErrorMsg(projErr.message);
+      return;
+    }
+
+    await supabase
+      .from('project_requests')
+      .update({
+        reviewer_notes: reviewerNotes.trim() || null,
+        reviewed_by: user.id,
+        reviewed_at: new Date().toISOString(),
+      })
+      .eq('id', selectedRequest.id);
+
+    setBusy(false);
+    const chosenEmp = employees.find((e) => e.id === assignedEmployeeId);
+    setStatusMsg(
+      chosenEmp
+        ? `Project reassigned to ${chosenEmp.full_name}.`
+        : 'Project unassigned.'
+    );
     setSelectedRequest(null);
     await loadData();
   };
@@ -191,6 +234,8 @@ export function AdminRequestsPage() {
     await loadData();
   };
 
+  const isAlreadyConverted = Boolean(selectedRequest?.converted_project_id);
+
   return (
     <div className="nx-stack-lg">
       <h1 style={{ margin: 0 }}>Project requests</h1>
@@ -271,20 +316,22 @@ export function AdminRequestsPage() {
             </select>
           </div>
 
-          <div className="nx-field">
-            <label className="nx-label" htmlFor="agreed-budget">
-              Agreed budget (NGN)
-            </label>
-            <input
-              id="agreed-budget"
-              type="number"
-              min="0"
-              step="0.01"
-              className="nx-input"
-              value={agreedBudget}
-              onChange={(e) => setAgreedBudget(e.target.value)}
-            />
-          </div>
+          {!isAlreadyConverted && (
+            <div className="nx-field">
+              <label className="nx-label" htmlFor="agreed-budget">
+                Agreed budget (NGN)
+              </label>
+              <input
+                id="agreed-budget"
+                type="number"
+                min="0"
+                step="0.01"
+                className="nx-input"
+                value={agreedBudget}
+                onChange={(e) => setAgreedBudget(e.target.value)}
+              />
+            </div>
+          )}
 
           <div className="nx-field">
             <label className="nx-label" htmlFor="reviewer-notes">
@@ -299,19 +346,27 @@ export function AdminRequestsPage() {
           </div>
 
           <div className="nx-row" style={{ flexWrap: 'wrap' }}>
-            <Button
-              variant="primary"
-              disabled={busy || Boolean(selectedRequest.converted_project_id)}
-              onClick={handleApproveAndCreateProject}
-            >
-              Approve &amp; Create Project
-            </Button>
-            <Button variant="secondary" disabled={busy} onClick={handleMarkSeen}>
-              Mark as Seen
-            </Button>
-            <Button variant="danger" disabled={busy} onClick={handleReject}>
-              Reject
-            </Button>
+            {isAlreadyConverted ? (
+              <Button variant="primary" disabled={busy} onClick={handleReassignEmployee}>
+                Save Employee Assignment
+              </Button>
+            ) : (
+              <>
+                <Button
+                  variant="primary"
+                  disabled={busy}
+                  onClick={handleApproveAndCreateProject}
+                >
+                  Approve &amp; Create Project
+                </Button>
+                <Button variant="secondary" disabled={busy} onClick={handleMarkSeen}>
+                  Mark as Seen
+                </Button>
+                <Button variant="danger" disabled={busy} onClick={handleReject}>
+                  Reject
+                </Button>
+              </>
+            )}
           </div>
         </Card>
       )}
