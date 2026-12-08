@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Button } from '../../components/ui/Primitives';
+import { useAuth } from '../../context/AuthContext';
 import { supabase } from '../../lib/supabase';
 import { formatNaira } from '../../lib/formatters';
 
@@ -32,6 +33,7 @@ const FALLBACK_SERVICES = [
 ];
 
 export function ServicesPage() {
+  const { isAuthenticated, role } = useAuth();
   const [services, setServices] = useState([]);
   const [loading, setLoading] = useState(true);
 
@@ -51,6 +53,12 @@ export function ServicesPage() {
       active = false;
     };
   }, []);
+
+  const getRequestHref = (service) => {
+    if (!isAuthenticated) return '/register';
+    if (role !== 'client') return '/contact';
+    return service.isFallback ? '/client/requests' : `/client/requests?service=${service.id}`;
+  };
 
   return (
     <div>
@@ -99,15 +107,9 @@ export function ServicesPage() {
                   <span style={{ fontSize: '0.82rem', color: 'var(--nx-text-muted)' }}>
                     Includes staging &amp; handoff
                   </span>
-                  <Link
-                    to={
-                      service.isFallback
-                        ? '/client/requests'
-                        : `/client/requests?service=${service.id}`
-                    }
-                  >
+                  <Link to={getRequestHref(service)}>
                     <Button variant="primary" size="sm">
-                      Request Build
+                      {isAuthenticated ? 'Request Build' : 'Get Started'}
                     </Button>
                   </Link>
                 </div>

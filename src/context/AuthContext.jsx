@@ -3,11 +3,42 @@ import { getDashboardPathForRole, supabase } from '../lib/supabase';
 
 const AuthContext = createContext(null);
 
+const ACTIVITY_KEY = 'nexora_last_active_at';
+const MAX_IDLE_MS = 12 * 60 * 60 * 1000; // Auto-logout after 12 hours of inactivity
+
 export function AuthProvider({ children }) {
   const [session, setSession] = useState(null);
   const [user, setUser] = useState(null);
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
+
+  const touchActivity = useCallback(() => {
+    try {
+      localStorage.setItem(ACTIVITY_KEY, String(Date.now()));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, []);
+
+  const isSessionExpiredByIdle = useCallback(() => {
+    try {
+      const last = Number(localStorage.getItem(ACTIVITY_KEY) || 0);
+      return last > 0 && Date.now() - last > MAX_IDLE_MS;
+    } catch {
+      return false;
+    }
+  }, []);
+
+  const clearAuthState = useCallback(() => {
+    setSession(null);
+    setUser(null);
+    setProfile(null);
+    try {
+      localStorage.removeItem(ACTIVITY_KEY);
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
 
   const fetchProfile = useCallback(async (userId) => {
     if (!userId) {
@@ -37,10 +68,21 @@ export function AuthProvider({ children }) {
     supabase.auth.getSession().then(async ({ data }) => {
       if (!active) return;
       const currentSession = data.session ?? null;
+
+      if (currentSession && isSessionExpiredByIdle()) {
+        await supabase.auth.signOut();
+        if (active) {
+          clearAuthState();
+          setLoading(false);
+        }
+        return;
+      }
+
       setSession(currentSession);
       setUser(currentSession?.user ?? null);
 
       if (currentSession?.user?.id) {
+        touchActivity();
         await fetchProfile(currentSession.user.id);
       } else {
         setProfile(null);
@@ -49,12 +91,29 @@ export function AuthProvider({ children }) {
       if (active) setLoading(false);
     });
 
-    const { data: listener } = supabase.auth.onAuthStateChange(async (_event, nextSession) => {
+    const { data: listener } = supabase.auth.onAuthStateChange(async (event, nextSession) => {
       if (!active) return;
-      setSession(nextSession ?? null);
-      setUser(nextSession?.user ?? null);
 
-      if (nextSession?.user?.id) {
+      if (event === 'SIGNED_OUT' || !nextSession) {
+        clearAuthState();
+        setLoading(false);
+        return;
+      }
+
+      if (isSessionExpiredByIdle()) {
+        await supabase.auth.signOut();
+        if (active) {
+          clearAuthState();
+          setLoading(false);
+        }
+        return;
+      }
+
+      setSession(nextSession);
+      setUser(nextSession.user ?? null);
+
+      if (nextSession.user?.id) {
+        touchActivity();
         await fetchProfile(nextSession.user.id);
       } else {
         setProfile(null);
@@ -67,7 +126,34 @@ export function AuthProvider({ children }) {
       active = false;
       listener.subscription.unsubscribe();
     };
-  }, [fetchProfile]);
+  }, [fetchProfile, isSessionExpiredByIdle, touchActivity, clearAuthState]);
+
+  // Track user interactions while logged in and auto-logout if idle too long
+  useEffect(() => {
+    if (!session) return undefined;
+
+    const handleActivity = () => {
+      if (isSessionExpiredByIdle()) {
+        supabase.auth.signOut().then(() => clearAuthState());
+        return;
+      }
+      touchActivity();
+    };
+
+    const events = ['click', 'keydown', 'scroll', 'touchstart'];
+    events.forEach((evt) => window.addEventListener(evt, handleActivity, { passive: true }));
+
+    const interval = window.setInterval(() => {
+      if (isSessionExpiredByIdle()) {
+        supabase.auth.signOut().then(() => clearAuthState());
+      }
+    }, 60 * 1000);
+
+    return () => {
+      events.forEach((evt) => window.removeEventListener(evt, handleActivity));
+      window.clearInterval(interval);
+    };
+  }, [session, isSessionExpiredByIdle, touchActivity, clearAuthState]);
 
   const signIn = async ({ email, password }) => {
     const { data, error } = await supabase.auth.signInWithPassword({
@@ -75,6 +161,8 @@ export function AuthProvider({ children }) {
       password,
     });
     if (error) return { error };
+
+    touchActivity();
     const loadedProfile = await fetchProfile(data.user.id);
     return { error: null, profile: loadedProfile };
   };
@@ -95,6 +183,7 @@ export function AuthProvider({ children }) {
     if (error) return { error };
 
     if (data.session && data.user?.id) {
+      touchActivity();
       await supabase
         .from('profiles')
         .update({
@@ -111,9 +200,7 @@ export function AuthProvider({ children }) {
 
   const signOut = async () => {
     await supabase.auth.signOut();
-    setSession(null);
-    setUser(null);
-    setProfile(null);
+    clearAuthState();
   };
 
   const refreshProfile = useCallback(async () => {
@@ -123,7 +210,7 @@ export function AuthProvider({ children }) {
 
   const role = profile?.role ?? null;
   const isActive = Boolean(profile?.is_active);
-  const isAuthenticated = Boolean(session && user);
+  const isAuthenticated = Boolean(session && user && profile && role && isActive);
 
   return (
     <AuthContext.Provider
