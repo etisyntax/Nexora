@@ -42,7 +42,7 @@ const JOURNEY_STEPS = [
 
 const SERVICES = [
   {
-    tag: 'Web & Systems',
+    tag: 'WEB & SYSTEMS',
     badge: null,
     title: 'Custom web applications',
     starting: 'From ₦850,000',
@@ -51,8 +51,8 @@ const SERVICES = [
     deliverable: 'Production deployment, source repository and handoff docs',
   },
   {
-    tag: 'Client Portals',
-    badge: 'Most Popular',
+    tag: 'CLIENT PORTALS',
+    badge: 'MOST POPULAR',
     title: 'Delivery & billing portals',
     starting: 'From ₦1,200,000',
     summary:
@@ -60,7 +60,7 @@ const SERVICES = [
     deliverable: 'Role access controls, file delivery and invoice ledger',
   },
   {
-    tag: 'Post-Launch',
+    tag: 'POST-LAUNCH',
     badge: null,
     title: 'Ongoing care & support',
     starting: 'Monthly from ₦180,000',
@@ -75,33 +75,32 @@ const TIMELINE_STAGES = [
     window: 'DAYS 1 TO 3',
     stage: 'Scope & estimate',
     detail: 'Written scope, fixed milestone schedule and NGN quote.',
-    widthPercent: 18,
+    widthPercent: 22,
   },
   {
     window: 'WEEK 1',
     stage: 'Architecture & setup',
     detail: 'A working staging site with sign-in and database.',
-    widthPercent: 28,
+    widthPercent: 32,
   },
   {
     window: 'WEEKS 2 TO 6',
     stage: 'Iterative build & review',
     detail:
       'Each milestone ships to staging. You approve work in the portal, with demos, file uploads and stage sign-offs, and see remaining balances clearly.',
-    widthPercent: 78,
+    widthPercent: 86,
   },
   {
     window: 'HANDOVER',
     stage: 'Launch & support',
     detail: 'Live release, walkthrough and support access.',
-    widthPercent: 34,
+    widthPercent: 36,
   },
 ];
 
 export function HomePage() {
   return (
     <div>
-      {/* Hero with Browser-Framed Workspace & Developer Card */}
       <section className="nx-hero">
         <div className="nx-container nx-hero-split">
           <div>
@@ -144,7 +143,7 @@ export function HomePage() {
             <div className="nx-frame-body">
               <div className="nx-row-between" style={{ marginBottom: 12 }}>
                 <div>
-                  <div className="nx-frame-eyebrow">Active Client Build</div>
+                  <div className="nx-frame-eyebrow">ACTIVE CLIENT BUILD</div>
                   <div className="nx-frame-project">Vendor &amp; Invoice Portal</div>
                 </div>
                 <StatusPill status="in_progress" />
@@ -187,7 +186,6 @@ export function HomePage() {
         </div>
       </section>
 
-      {/* 4-Step Client Journey Band */}
       <section id="how-it-works" className="nx-journey-band">
         <div className="nx-container nx-section nx-stack-lg">
           <div style={{ textAlign: 'center', maxWidth: 640, margin: '0 auto' }}>
@@ -204,9 +202,7 @@ export function HomePage() {
             {JOURNEY_STEPS.map((item, idx) => (
               <div key={item.step} className="nx-step-col">
                 <div className="nx-step-connector-row">
-                  <span
-                    className={`nx-step-num ${item.highlight ? 'is-highlight' : ''}`}
-                  >
+                  <span className={`nx-step-num ${item.highlight ? 'is-highlight' : ''}`}>
                     {item.step}
                   </span>
                   {idx < JOURNEY_STEPS.length - 1 && (
@@ -214,11 +210,11 @@ export function HomePage() {
                   )}
                 </div>
 
-                <article
-                  className={`nx-step-card ${item.highlight ? 'is-highlight' : ''}`}
-                >
-                  <h3 className="nx-step-title">{item.title}</h3>
-                  <p className="nx-step-desc">{item.description}</p>
+                <article className={`nx-step-card ${item.highlight ? 'is-highlight' : ''}`}>
+                  <div>
+                    <h3 className="nx-step-title">{item.title}</h3>
+                    <p className="nx-step-desc">{item.description}</p>
+                  </div>
                   <Link
                     to={item.to}
                     className={`nx-step-link ${item.highlight ? 'is-highlight' : ''}`}
@@ -232,7 +228,6 @@ export function HomePage() {
         </div>
       </section>
 
-      {/* What We Build + Naira Pricing */}
       <section id="what-we-build" className="nx-surface-band">
         <div className="nx-container nx-section nx-stack-lg">
           <div className="nx-row-between">
@@ -277,7 +272,6 @@ export function HomePage() {
         </div>
       </section>
 
-      {/* Proportional Delivery Timeline */}
       <section id="timeline" className="nx-container nx-section nx-stack-lg">
         <div>
           <div className="nx-eyebrow-accent">DELIVERY TIMELINE</div>
@@ -307,7 +301,6 @@ export function HomePage() {
         </div>
       </section>
 
-      {/* Warm Closing Action Band */}
       <section className="nx-container" style={{ paddingTop: 12 }}>
         <div className="nx-cta-banner">
           <div className="nx-row-between">
