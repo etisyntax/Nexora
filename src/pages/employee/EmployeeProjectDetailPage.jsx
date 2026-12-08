@@ -21,12 +21,8 @@ export function EmployeeProjectDetailPage() {
 
   const loadProject = async () => {
     if (!id) return;
-    const [pRes, fRes, mRes] = await Promise.all([
+    const [pRes, mRes] = await Promise.all([
       supabase.from('projects').select('*').eq('id', id).maybeSingle(),
-      supabase
-        .from('project_files')
-        .select('id, file_name, storage_path, category')
-        .eq('project_id', id),
       supabase
         .from('messages')
         .select('id, body, created_at, profiles(full_name)')
@@ -34,18 +30,48 @@ export function EmployeeProjectDetailPage() {
         .order('created_at', { ascending: true }),
     ]);
 
-    if (pRes.data) {
-      setProject(pRes.data);
-      setStatus(pRes.data.status);
-      setProgress(pRes.data.progress_percent);
+    const proj = pRes.data;
+    if (proj) {
+      setProject(proj);
+      setStatus(proj.status);
+      setProgress(proj.progress_percent);
+
+      // Fetch files linked directly to this project OR its originating request
+      let fileQuery = supabase
+        .from('project_files')
+        .select('id, file_name, storage_path, category, created_at')
+        .order('created_at', { ascending: false });
+
+      if (proj.request_id) {
+        fileQuery = fileQuery.or(`project_id.eq.${id},request_id.eq.${proj.request_id}`);
+      } else {
+        fileQuery = fileQuery.eq('project_id', id);
+      }
+
+      const { data: fileRows } = await fileQuery;
+      setFiles(fileRows || []);
     }
-    setFiles(fRes.data || []);
+
     setMessages(mRes.data || []);
   };
 
   useEffect(() => {
     void loadProject();
   }, [id]);
+
+  const handleOpenFile = async (storagePath) => {
+    setErrorMsg('');
+    const { data, error } = await supabase.storage
+      .from('project-files')
+      .createSignedUrl(storagePath, 3600);
+
+    if (error || !data?.signedUrl) {
+      setErrorMsg(error?.message || 'Unable to generate download link for this file.');
+      return;
+    }
+
+    window.open(data.signedUrl, '_blank', 'noopener,noreferrer');
+  };
 
   const handlePostUpdate = async (e) => {
     e.preventDefault();
@@ -213,20 +239,26 @@ export function EmployeeProjectDetailPage() {
             </div>
           </form>
           {deliverables.map((f) => (
-            <div key={f.id} className="nx-small">
-              {f.file_name}
+            <div key={f.id} className="nx-row-between nx-small">
+              <span>{f.file_name}</span>
+              <Button type="button" size="sm" variant="ghost" onClick={() => handleOpenFile(f.storage_path)}>
+                Download
+              </Button>
             </div>
           ))}
 
           <h3 className="nx-card-title" style={{ marginTop: 8 }}>
-            Client documents
+            Client documents (Proposals &amp; Roadmaps)
           </h3>
           {clientDocs.length === 0 ? (
             <div className="nx-small">No client documents yet.</div>
           ) : (
             clientDocs.map((f) => (
-              <div key={f.id} className="nx-small">
-                {f.file_name}
+              <div key={f.id} className="nx-row-between nx-small">
+                <span>{f.file_name}</span>
+                <Button type="button" size="sm" variant="secondary" onClick={() => handleOpenFile(f.storage_path)}>
+                  View / Download
+                </Button>
               </div>
             ))
           )}
