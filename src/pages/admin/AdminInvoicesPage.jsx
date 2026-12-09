@@ -25,7 +25,7 @@ export function AdminInvoicesPage() {
       supabase
         .from('invoices_with_current_status')
         .select(
-          'id, invoice_number, amount_due, is_archived, effective_status, profiles!invoices_client_id_fkey(full_name)'
+          'id, invoice_number, project_id, amount_due, is_archived, effective_status, profiles!invoices_client_id_fkey(full_name)'
         )
         .order('created_at', { ascending: false }),
       supabase.from('profiles').select('id, full_name').eq('role', 'client'),
@@ -39,6 +39,14 @@ export function AdminInvoicesPage() {
   useEffect(() => {
     void loadData();
   }, []);
+
+  const paidProjectIds = new Set(
+    invoices
+      .filter((inv) => inv.effective_status === 'paid' && inv.project_id)
+      .map((inv) => inv.project_id)
+  );
+
+  const unpaidProjects = projects.filter((p) => !paidProjectIds.has(p.id));
 
   const handleAddLine = () => {
     if (!lineItem.trim() || !price || Number(price) <= 0) return;
@@ -102,6 +110,7 @@ export function AdminInvoicesPage() {
     setQty('1');
     setPrice('');
     setDueDate('');
+    setProjectId('');
     setStatusMsg('Invoice created.');
     await loadData();
   };
@@ -119,8 +128,8 @@ export function AdminInvoicesPage() {
   };
 
   const clientProjects = clientId
-    ? projects.filter((p) => p.client_id === clientId)
-    : projects;
+    ? unpaidProjects.filter((p) => p.client_id === clientId)
+    : unpaidProjects;
 
   return (
     <div className="nx-stack-lg">
@@ -180,7 +189,9 @@ export function AdminInvoicesPage() {
                 onChange={(e) => {
                   const nextClientId = e.target.value;
                   setClientId(nextClientId);
-                  const matchingProjects = projects.filter((p) => p.client_id === nextClientId);
+                  const matchingProjects = unpaidProjects.filter(
+                    (p) => p.client_id === nextClientId
+                  );
                   setProjectId(matchingProjects.length === 1 ? matchingProjects[0].id : '');
                 }}
                 required
@@ -208,7 +219,9 @@ export function AdminInvoicesPage() {
                 required
               >
                 <option value="">
-                  {clientProjects.length === 0 ? 'No projects for client' : 'Select project'}
+                  {clientProjects.length === 0
+                    ? 'No unpaid projects for client'
+                    : 'Select project'}
                 </option>
                 {clientProjects.map((p) => (
                   <option key={p.id} value={p.id}>
