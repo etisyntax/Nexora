@@ -4,6 +4,11 @@ import { Button, Card, DataTable, StatusPill } from '../../components/ui/Primiti
 import { useAuth } from '../../context/AuthContext';
 import { supabase } from '../../lib/supabase';
 import { formatDate } from '../../lib/formatters';
+import {
+  encodeHandoverNote,
+  getHandoverLabels,
+  getServiceHandoverKind,
+} from '../../lib/deliverables';
 
 export function EmployeeProjectsPage() {
   const { user } = useAuth();
@@ -21,7 +26,7 @@ export function EmployeeProjectsPage() {
     const { data } = await supabase
       .from('projects')
       .select(
-        'id, title, progress_percent, deadline, status, client_id, profiles!projects_client_id_fkey(full_name)'
+        'id, title, progress_percent, deadline, status, client_id, services(title), profiles!projects_client_id_fkey(full_name)'
       )
       .eq('assigned_employee_id', user.id)
       .eq('is_archived', false)
@@ -32,6 +37,10 @@ export function EmployeeProjectsPage() {
   useEffect(() => {
     void loadProjects();
   }, [user?.id]);
+
+  const serviceTitle = selectedProject?.services?.title || '';
+  const handoverKind = getServiceHandoverKind(serviceTitle);
+  const labels = getHandoverLabels(handoverKind);
 
   const handleSendDeliverable = async (e) => {
     e.preventDefault();
@@ -72,27 +81,26 @@ export function EmployeeProjectsPage() {
       }
     }
 
-    const parts = [];
-    if (handoverNote.trim()) parts.push(handoverNote.trim());
-    if (handoverLink.trim()) parts.push(`Link/Build: ${handoverLink.trim()}`);
-    if (deliverableFile) parts.push(`File: ${deliverableFile.name}`);
-
-    if (parts.length > 0) {
-      await supabase.from('project_updates').insert({
-        project_id: selectedProject.id,
-        author_id: user?.id || null,
-        previous_status: selectedProject.status,
-        new_status: selectedProject.status,
-        progress_percent: selectedProject.progress_percent || 0,
-        note: `Deliverable / Handover — ${parts.join(' • ')}`,
-      });
-    }
+    await supabase.from('project_updates').insert({
+      project_id: selectedProject.id,
+      author_id: user?.id || null,
+      previous_status: selectedProject.status,
+      new_status: selectedProject.status,
+      progress_percent: selectedProject.progress_percent || 0,
+      note: encodeHandoverNote({
+        kind: handoverKind,
+        serviceTitle,
+        link: handoverLink,
+        note: handoverNote,
+        fileName: deliverableFile?.name || '',
+      }),
+    });
 
     setSending(false);
     setDeliverableFile(null);
     setHandoverLink('');
     setHandoverNote('');
-    setMsg(`Deliverable sent for ${selectedProject.title}.`);
+    setMsg(`Handover sent for ${selectedProject.title}.`);
     await loadProjects();
   };
 
@@ -142,9 +150,12 @@ export function EmployeeProjectsPage() {
       {selectedProject && (
         <Card className="nx-stack-md" style={{ maxWidth: 640 }}>
           <div className="nx-row-between">
-            <h2 className="nx-card-title" style={{ margin: 0 }}>
-              Deliver work — {selectedProject.title}
-            </h2>
+            <div>
+              <h2 className="nx-card-title" style={{ margin: 0 }}>
+                Deliver work — {selectedProject.title}
+              </h2>
+              {serviceTitle && <div className="nx-small">Service: {serviceTitle}</div>}
+            </div>
             <Button size="sm" variant="ghost" onClick={() => setSelectedProject(null)}>
               Close
             </Button>
@@ -154,13 +165,13 @@ export function EmployeeProjectsPage() {
             <div className="nx-grid-2">
               <div className="nx-field">
                 <label className="nx-label" htmlFor="emp-deliv-link">
-                  Build / repo / release link (optional)
+                  {labels.linkLabel}
                 </label>
                 <input
                   id="emp-deliv-link"
                   type="text"
                   className="nx-input"
-                  placeholder="e.g. TestFlight / APK / repo URL"
+                  placeholder={labels.linkPlaceholder}
                   value={handoverLink}
                   onChange={(e) => setHandoverLink(e.target.value)}
                 />
@@ -168,7 +179,7 @@ export function EmployeeProjectsPage() {
 
               <div className="nx-field">
                 <label className="nx-label" htmlFor="emp-deliv-file">
-                  Deliverable file / build (optional)
+                  {labels.fileLabel}
                 </label>
                 <input
                   id="emp-deliv-file"
@@ -180,20 +191,20 @@ export function EmployeeProjectsPage() {
 
             <div className="nx-field">
               <label className="nx-label" htmlFor="emp-deliv-note">
-                Handover notes
+                {labels.noteLabel}
               </label>
               <input
                 id="emp-deliv-note"
                 type="text"
                 className="nx-input"
-                placeholder="e.g. Build notes, instructions, or completion summary"
+                placeholder={labels.notePlaceholder}
                 value={handoverNote}
                 onChange={(e) => setHandoverNote(e.target.value)}
               />
             </div>
 
             <Button type="submit" disabled={sending}>
-              {sending ? 'Sending...' : 'Send Deliverable'}
+              {sending ? 'Sending...' : labels.submitLabel}
             </Button>
           </form>
         </Card>

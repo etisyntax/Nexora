@@ -4,6 +4,11 @@ import { Button, Card, StatusPill } from '../../components/ui/Primitives';
 import { useAuth } from '../../context/AuthContext';
 import { supabase } from '../../lib/supabase';
 import { formatDate } from '../../lib/formatters';
+import {
+  encodeHandoverNote,
+  getHandoverLabels,
+  getServiceHandoverKind,
+} from '../../lib/deliverables';
 
 export function EmployeeProjectDetailPage() {
   const { id } = useParams();
@@ -13,6 +18,9 @@ export function EmployeeProjectDetailPage() {
   const [progress, setProgress] = useState(0);
   const [note, setNote] = useState('');
   const [deliverableFile, setDeliverableFile] = useState(null);
+  const [handoverLink, setHandoverLink] = useState('');
+  const [handoverNote, setHandoverNote] = useState('');
+  const [delivering, setDelivering] = useState(false);
   const [files, setFiles] = useState([]);
   const [messages, setMessages] = useState([]);
   const [replyText, setReplyText] = useState('');
@@ -22,7 +30,7 @@ export function EmployeeProjectDetailPage() {
   const loadProject = async () => {
     if (!id) return;
     const [pRes, mRes] = await Promise.all([
-      supabase.from('projects').select('*').eq('id', id).maybeSingle(),
+      supabase.from('projects').select('*, services(title)').eq('id', id).maybeSingle(),
       supabase
         .from('messages')
         .select('id, body, created_at, profiles(full_name)')
@@ -36,7 +44,6 @@ export function EmployeeProjectDetailPage() {
       setStatus(proj.status);
       setProgress(proj.progress_percent);
 
-      // Fetch files linked directly to this project OR its originating request
       let fileQuery = supabase
         .from('project_files')
         .select('id, file_name, storage_path, category, created_at')
@@ -58,6 +65,12 @@ export function EmployeeProjectDetailPage() {
   useEffect(() => {
     void loadProject();
   }, [id]);
+
+  if (!project) return <p className="nx-muted">Loading project...</p>;
+
+  const serviceTitle = project.services?.title || '';
+  const handoverKind = getServiceHandoverKind(serviceTitle);
+  const labels = getHandoverLabels(handoverKind);
 
   const handleOpenFile = async (storagePath) => {
     setErrorMsg('');
@@ -110,37 +123,62 @@ export function EmployeeProjectDetailPage() {
 
   const handleUploadDeliverable = async (e) => {
     e.preventDefault();
-    if (!user?.id || !id || !deliverableFile) return;
+    if (!user?.id || !id || (!deliverableFile && !handoverLink.trim() && !handoverNote.trim())) {
+      return;
+    }
+    setDelivering(true);
     setFeedback('');
     setErrorMsg('');
 
-    const storagePath = `${user.id}/projects/${id}/deliverables/${Date.now()}-${deliverableFile.name}`;
-    const { error: upErr } = await supabase.storage
-      .from('project-files')
-      .upload(storagePath, deliverableFile);
+    if (deliverableFile) {
+      const storagePath = `${user.id}/projects/${id}/deliverables/${Date.now()}-${deliverableFile.name}`;
+      const { error: upErr } = await supabase.storage
+        .from('project-files')
+        .upload(storagePath, deliverableFile);
 
-    if (upErr) {
-      setErrorMsg(upErr.message);
-      return;
+      if (upErr) {
+        setDelivering(false);
+        setErrorMsg(upErr.message);
+        return;
+      }
+
+      const { error: dbErr } = await supabase.from('project_files').insert({
+        project_id: id,
+        uploaded_by: user.id,
+        file_name: deliverableFile.name,
+        file_size: deliverableFile.size,
+        mime_type: deliverableFile.type || 'application/octet-stream',
+        storage_path: storagePath,
+        category: 'deliverable',
+      });
+
+      if (dbErr) {
+        setDelivering(false);
+        setErrorMsg(dbErr.message);
+        return;
+      }
     }
 
-    const { error: dbErr } = await supabase.from('project_files').insert({
+    await supabase.from('project_updates').insert({
       project_id: id,
-      uploaded_by: user.id,
-      file_name: deliverableFile.name,
-      file_size: deliverableFile.size,
-      mime_type: deliverableFile.type || 'application/octet-stream',
-      storage_path: storagePath,
-      category: 'deliverable',
+      author_id: user.id,
+      previous_status: project.status,
+      new_status: project.status,
+      progress_percent: project.progress_percent || 0,
+      note: encodeHandoverNote({
+        kind: handoverKind,
+        serviceTitle,
+        link: handoverLink,
+        note: handoverNote,
+        fileName: deliverableFile?.name || '',
+      }),
     });
 
-    if (dbErr) {
-      setErrorMsg(dbErr.message);
-      return;
-    }
-
+    setDelivering(false);
     setDeliverableFile(null);
-    setFeedback('Deliverable uploaded.');
+    setHandoverLink('');
+    setHandoverNote('');
+    setFeedback('Deliverable & handover details shared.');
     await loadProject();
   };
 
@@ -156,8 +194,6 @@ export function EmployeeProjectDetailPage() {
     await loadProject();
   };
 
-  if (!project) return <p className="nx-muted">Loading project...</p>;
-
   const deliverables = files.filter((f) => f.category === 'deliverable');
   const clientDocs = files.filter((f) => f.category !== 'deliverable');
 
@@ -166,7 +202,9 @@ export function EmployeeProjectDetailPage() {
       <div className="nx-row-between">
         <div>
           <h1 style={{ margin: 0 }}>{project.title}</h1>
-          <div className="nx-small">Deadline: {formatDate(project.deadline)}</div>
+          <div className="nx-small">
+            {serviceTitle ? `${serviceTitle} • ` : ''}Deadline: {formatDate(project.deadline)}
+          </div>
         </div>
         <StatusPill status={status} />
       </div>
@@ -226,18 +264,54 @@ export function EmployeeProjectDetailPage() {
         </Card>
 
         <Card className="nx-stack-md">
-          <h2 className="nx-card-title">Deliverables</h2>
-          <form onSubmit={handleUploadDeliverable} className="nx-stack-sm">
-            <input
-              type="file"
-              onChange={(e) => setDeliverableFile(e.target.files?.[0] || null)}
-            />
+          <h2 className="nx-card-title">Deliverables &amp; handover</h2>
+          <form onSubmit={handleUploadDeliverable} className="nx-stack-md">
+            <div className="nx-field">
+              <label className="nx-label" htmlFor="emp-detail-link">
+                {labels.linkLabel}
+              </label>
+              <input
+                id="emp-detail-link"
+                type="text"
+                className="nx-input"
+                placeholder={labels.linkPlaceholder}
+                value={handoverLink}
+                onChange={(e) => setHandoverLink(e.target.value)}
+              />
+            </div>
+
+            <div className="nx-field">
+              <label className="nx-label" htmlFor="emp-detail-note">
+                {labels.noteLabel}
+              </label>
+              <input
+                id="emp-detail-note"
+                type="text"
+                className="nx-input"
+                placeholder={labels.notePlaceholder}
+                value={handoverNote}
+                onChange={(e) => setHandoverNote(e.target.value)}
+              />
+            </div>
+
+            <div className="nx-field">
+              <label className="nx-label" htmlFor="emp-detail-file">
+                {labels.fileLabel}
+              </label>
+              <input
+                id="emp-detail-file"
+                type="file"
+                onChange={(e) => setDeliverableFile(e.target.files?.[0] || null)}
+              />
+            </div>
+
             <div>
-              <Button type="submit" size="sm" variant="secondary">
-                Upload file
+              <Button type="submit" size="sm" variant="secondary" disabled={delivering}>
+                {delivering ? 'Sending...' : labels.submitLabel}
               </Button>
             </div>
           </form>
+
           {deliverables.map((f) => (
             <div key={f.id} className="nx-row-between nx-small">
               <span>{f.file_name}</span>

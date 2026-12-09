@@ -4,6 +4,14 @@ import { Button, Card, StatusPill } from '../../components/ui/Primitives';
 import { useAuth } from '../../context/AuthContext';
 import { supabase } from '../../lib/supabase';
 import { formatDate } from '../../lib/formatters';
+import { parseHandoverNote } from '../../lib/deliverables';
+
+function normalizeUrl(url = '') {
+  const trimmed = url.trim();
+  if (!trimmed) return '';
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  return `https://${trimmed}`;
+}
 
 export function ClientProjectDetailPage() {
   const { id } = useParams();
@@ -22,7 +30,7 @@ export function ClientProjectDetailPage() {
   const loadProject = async () => {
     if (!id) return;
     const [pRes, uRes, fRes, mRes] = await Promise.all([
-      supabase.from('projects').select('*').eq('id', id).maybeSingle(),
+      supabase.from('projects').select('*, services(title)').eq('id', id).maybeSingle(),
       supabase
         .from('project_updates')
         .select('id, new_status, progress_percent, note, created_at')
@@ -144,14 +152,23 @@ export function ClientProjectDetailPage() {
   }
 
   const deliverableFiles = files.filter((f) => f.category === 'deliverable');
+  const handoverItems = updates
+    .map((u) => {
+      const parsed = parseHandoverNote(u.note);
+      return parsed ? { id: u.id, createdAt: u.created_at, ...parsed } : null;
+    })
+    .filter(Boolean);
 
   return (
     <div className="nx-stack-lg">
       <div className="nx-row-between">
         <div>
           <h1 style={{ margin: 0 }}>{project.title}</h1>
-          <div className="nx-row" style={{ marginTop: 6 }}>
+          <div className="nx-row" style={{ marginTop: 6, flexWrap: 'wrap' }}>
             <StatusPill status={project.status} />
+            {project.services?.title && (
+              <span className="nx-small">Service: {project.services.title}</span>
+            )}
             <span className="nx-small">{project.progress_percent}% complete</span>
             <span className="nx-small">Deadline: {formatDate(project.deadline)}</span>
           </div>
@@ -168,17 +185,53 @@ export function ClientProjectDetailPage() {
 
       <Card className="nx-stack-md">
         <h2 className="nx-card-title">Deliverables &amp; handover</h2>
-        {deliverableFiles.length === 0 ? (
+
+        {handoverItems.length === 0 && deliverableFiles.length === 0 ? (
           <p className="nx-muted" style={{ margin: 0 }}>
-            Build packages, release links, and handover files will appear here as your team delivers them.
+            Links, builds, work logs, and handover files will appear here as your team delivers them.
           </p>
         ) : (
-          <div className="nx-stack-sm">
+          <div className="nx-stack-md">
+            {handoverItems.map((item) => {
+              const href = normalizeUrl(item.link);
+              return (
+                <div
+                  key={item.id}
+                  className="nx-stack-sm"
+                  style={{
+                    padding: '12px 14px',
+                    borderRadius: 10,
+                    background: 'var(--nx-bg)',
+                    border: '1px solid var(--nx-border)',
+                  }}
+                >
+                  <div className="nx-row-between">
+                    <strong>{item.serviceTitle || 'Project Handover'}</strong>
+                    <span className="nx-small">{formatDate(item.createdAt)}</span>
+                  </div>
+                  {item.note && <div style={{ fontSize: '0.92rem' }}>{item.note}</div>}
+                  {item.link && (
+                    <div className="nx-row-between nx-small">
+                      <span>{item.link}</span>
+                      {href && (
+                        <a href={href} target="_blank" rel="noopener noreferrer">
+                          Open link →
+                        </a>
+                      )}
+                    </div>
+                  )}
+                  {item.fileName && (
+                    <div className="nx-small">Attached file: {item.fileName}</div>
+                  )}
+                </div>
+              );
+            })}
+
             {deliverableFiles.map((f) => (
               <div key={f.id} className="nx-row-between">
                 <div>
                   <strong>{f.file_name}</strong>
-                  <div className="nx-small">Deliverable</div>
+                  <div className="nx-small">Deliverable file</div>
                 </div>
                 <Button size="sm" variant="primary" onClick={() => handleDownload(f.storage_path)}>
                   Download
@@ -191,19 +244,26 @@ export function ClientProjectDetailPage() {
 
       <div className="nx-grid-2">
         <Card className="nx-stack-md">
-          <h2 className="nx-card-title">Milestones &amp; handover notes</h2>
+          <h2 className="nx-card-title">Milestones &amp; updates</h2>
           {updates.length === 0 ? (
             <p className="nx-muted">No updates posted yet.</p>
           ) : (
-            updates.map((u) => (
-              <div key={u.id}>
-                <strong>{u.note}</strong>
-                <div className="nx-small">
-                  {u.new_status.replace(/_/g, ' ')} • {u.progress_percent}% •{' '}
-                  {formatDate(u.created_at)}
+            updates.map((u) => {
+              const parsed = parseHandoverNote(u.note);
+              const displayText = parsed
+                ? parsed.note || `Handover submitted (${parsed.link || parsed.fileName || 'update'})`
+                : u.note;
+
+              return (
+                <div key={u.id}>
+                  <strong>{displayText}</strong>
+                  <div className="nx-small">
+                    {u.new_status.replace(/_/g, ' ')} • {u.progress_percent}% •{' '}
+                    {formatDate(u.created_at)}
+                  </div>
                 </div>
-              </div>
-            ))
+              );
+            })
           )}
         </Card>
 

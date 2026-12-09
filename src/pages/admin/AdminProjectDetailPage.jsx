@@ -4,6 +4,12 @@ import { Button, Card, StatusPill } from '../../components/ui/Primitives';
 import { useAuth } from '../../context/AuthContext';
 import { supabase } from '../../lib/supabase';
 import { formatDate, formatNaira } from '../../lib/formatters';
+import {
+  encodeHandoverNote,
+  getHandoverLabels,
+  getServiceHandoverKind,
+  parseHandoverNote,
+} from '../../lib/deliverables';
 
 export function AdminProjectDetailPage() {
   const { id } = useParams();
@@ -24,7 +30,7 @@ export function AdminProjectDetailPage() {
   const loadProject = async () => {
     if (!id) return;
     const [pRes, uRes, fRes, iRes, mRes] = await Promise.all([
-      supabase.from('projects').select('*').eq('id', id).maybeSingle(),
+      supabase.from('projects').select('*, services(title)').eq('id', id).maybeSingle(),
       supabase
         .from('project_updates')
         .select('id, note, progress_percent, created_at, profiles(full_name)')
@@ -51,6 +57,12 @@ export function AdminProjectDetailPage() {
   useEffect(() => {
     void loadProject();
   }, [id]);
+
+  if (!project) return <p className="nx-muted">Loading project...</p>;
+
+  const serviceTitle = project.services?.title || '';
+  const handoverKind = getServiceHandoverKind(serviceTitle);
+  const labels = getHandoverLabels(handoverKind);
 
   const handleDeliverWork = async (e) => {
     e.preventDefault();
@@ -89,21 +101,20 @@ export function AdminProjectDetailPage() {
       }
     }
 
-    const details = [];
-    if (handoverNote.trim()) details.push(handoverNote.trim());
-    if (handoverLink.trim()) details.push(`Link/Build: ${handoverLink.trim()}`);
-    if (deliverableFile) details.push(`File: ${deliverableFile.name}`);
-
-    if (details.length > 0 && project) {
-      await supabase.from('project_updates').insert({
-        project_id: id,
-        author_id: user?.id || null,
-        previous_status: project.status,
-        new_status: project.status,
-        progress_percent: project.progress_percent || 0,
-        note: `Deliverable / Handover — ${details.join(' • ')}`,
-      });
-    }
+    await supabase.from('project_updates').insert({
+      project_id: id,
+      author_id: user?.id || null,
+      previous_status: project.status,
+      new_status: project.status,
+      progress_percent: project.progress_percent || 0,
+      note: encodeHandoverNote({
+        kind: handoverKind,
+        serviceTitle,
+        link: handoverLink,
+        note: handoverNote,
+        fileName: deliverableFile?.name || '',
+      }),
+    });
 
     setDelivering(false);
     setDeliverableFile(null);
@@ -113,14 +124,15 @@ export function AdminProjectDetailPage() {
     await loadProject();
   };
 
-  if (!project) return <p className="nx-muted">Loading project...</p>;
-
   const deliverableFiles = files.filter((f) => f.category === 'deliverable');
 
   return (
     <div className="nx-stack-lg">
       <div className="nx-row-between">
-        <h1 style={{ margin: 0 }}>{project.title}</h1>
+        <div>
+          <h1 style={{ margin: 0 }}>{project.title}</h1>
+          {serviceTitle && <div className="nx-small">Service: {serviceTitle}</div>}
+        </div>
         <StatusPill status={project.status} />
       </div>
 
@@ -133,13 +145,13 @@ export function AdminProjectDetailPage() {
           <div className="nx-grid-2">
             <div className="nx-field">
               <label className="nx-label" htmlFor="admin-deliv-link">
-                Build / repo / release link (optional)
+                {labels.linkLabel}
               </label>
               <input
                 id="admin-deliv-link"
                 type="text"
                 className="nx-input"
-                placeholder="e.g. TestFlight / APK / repo / staging URL"
+                placeholder={labels.linkPlaceholder}
                 value={handoverLink}
                 onChange={(e) => setHandoverLink(e.target.value)}
               />
@@ -147,7 +159,7 @@ export function AdminProjectDetailPage() {
 
             <div className="nx-field">
               <label className="nx-label" htmlFor="admin-deliv-file">
-                Deliverable file / build bundle (optional)
+                {labels.fileLabel}
               </label>
               <input
                 id="admin-deliv-file"
@@ -159,20 +171,20 @@ export function AdminProjectDetailPage() {
 
           <div className="nx-field">
             <label className="nx-label" htmlFor="admin-deliv-note">
-              Handover notes
+              {labels.noteLabel}
             </label>
             <input
               id="admin-deliv-note"
               type="text"
               className="nx-input"
-              placeholder="e.g. Release version, test credentials, or setup notes"
+              placeholder={labels.notePlaceholder}
               value={handoverNote}
               onChange={(e) => setHandoverNote(e.target.value)}
             />
           </div>
 
           <Button type="submit" disabled={delivering}>
-            {delivering ? 'Sending...' : 'Send Deliverable / Handover'}
+            {delivering ? 'Sending...' : labels.submitLabel}
           </Button>
         </form>
 
@@ -196,15 +208,28 @@ export function AdminProjectDetailPage() {
           {updates.length === 0 ? (
             <p className="nx-muted">No updates yet.</p>
           ) : (
-            updates.map((u) => (
-              <div key={u.id}>
-                <strong>{u.note}</strong>
-                <div className="nx-small">
-                  {u.profiles?.full_name || 'Staff'} • {u.progress_percent}% •{' '}
-                  {formatDate(u.created_at)}
+            updates.map((u) => {
+              const parsed = parseHandoverNote(u.note);
+              const summary = parsed
+                ? [
+                    parsed.note,
+                    parsed.link ? `Link: ${parsed.link}` : '',
+                    parsed.fileName ? `File: ${parsed.fileName}` : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' • ') || 'Handover submitted'
+                : u.note;
+
+              return (
+                <div key={u.id}>
+                  <strong>{summary}</strong>
+                  <div className="nx-small">
+                    {u.profiles?.full_name || 'Staff'} • {u.progress_percent}% •{' '}
+                    {formatDate(u.created_at)}
+                  </div>
                 </div>
-              </div>
-            ))
+              );
+            })
           )}
         </Card>
 
