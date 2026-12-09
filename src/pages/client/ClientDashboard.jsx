@@ -45,7 +45,7 @@ export function ClientDashboard() {
       setProjects(projRes.data || []);
       setRequestsCount(reqRes.count || 0);
       setInvoices(invRes.data || []);
-      setNotifications(notifRes.data || []);
+      setNotifications(notifRes.error ? [] : notifRes.data || []);
     });
 
     return () => {
@@ -59,6 +59,21 @@ export function ClientDashboard() {
   );
   const overdueCount = invoices.filter((inv) => inv.effective_status === 'overdue').length;
   const unreadCount = notifications.filter((n) => !n.is_read).length;
+
+  const fallbackUpdates = [
+    ...invoices.slice(0, 2).map((inv) => ({
+      id: `inv-${inv.id}`,
+      title: `Invoice ${inv.invoice_number} — ${inv.effective_status}`,
+      message: `${formatNaira(inv.amount_due)}${inv.due_date ? ` • Due ${formatDate(inv.due_date)}` : ''}`,
+    })),
+    ...projects.slice(0, 2).map((proj) => ({
+      id: `proj-${proj.id}`,
+      title: `${proj.title} (${proj.status})`,
+      message: `${proj.progress_percent || 0}% complete`,
+    })),
+  ].slice(0, 4);
+
+  const recentUpdates = notifications.length > 0 ? notifications : fallbackUpdates;
 
   return (
     <div className="nx-stack-lg">
@@ -223,13 +238,13 @@ export function ClientDashboard() {
               Recent updates
             </h2>
 
-            {notifications.length === 0 ? (
+            {recentUpdates.length === 0 ? (
               <div className="nx-empty" style={{ padding: '20px 16px' }}>
                 Milestone approvals, file uploads, and billing alerts appear here automatically.
               </div>
             ) : (
               <div className="nx-stack-sm">
-                {notifications.map((n) => (
+                {recentUpdates.map((n) => (
                   <div key={n.id} style={{ fontSize: '0.88rem' }}>
                     <strong>{n.title}</strong>
                     <div className="nx-small">{n.message}</div>
