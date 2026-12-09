@@ -14,10 +14,9 @@ export function AdminProjectDetailPage() {
   const [invoices, setInvoices] = useState([]);
   const [messages, setMessages] = useState([]);
 
-  // Deliverable / handover state
   const [deliverableFile, setDeliverableFile] = useState(null);
-  const [handoverNote, setHandoverNote] = useState('');
   const [handoverLink, setHandoverLink] = useState('');
+  const [handoverNote, setHandoverNote] = useState('');
   const [delivering, setDelivering] = useState(false);
   const [feedback, setFeedback] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
@@ -31,10 +30,7 @@ export function AdminProjectDetailPage() {
         .select('id, note, progress_percent, created_at, profiles(full_name)')
         .eq('project_id', id)
         .order('created_at', { ascending: false }),
-      supabase
-        .from('project_files')
-        .select('id, file_name, category')
-        .eq('project_id', id),
+      supabase.from('project_files').select('id, file_name, category').eq('project_id', id),
       supabase
         .from('invoices_with_current_status')
         .select('id, invoice_number, amount_due, effective_status')
@@ -58,7 +54,7 @@ export function AdminProjectDetailPage() {
 
   const handleDeliverWork = async (e) => {
     e.preventDefault();
-    if (!id || (!deliverableFile && !handoverNote.trim() && !handoverLink.trim())) return;
+    if (!id || (!deliverableFile && !handoverLink.trim() && !handoverNote.trim())) return;
     setDelivering(true);
     setErrorMsg('');
     setFeedback('');
@@ -76,7 +72,7 @@ export function AdminProjectDetailPage() {
         return;
       }
 
-      const { error: fErr } = await supabase.from('project_files').insert({
+      const { error: dbErr } = await supabase.from('project_files').insert({
         project_id: id,
         uploaded_by: user?.id || null,
         file_name: deliverableFile.name,
@@ -86,34 +82,34 @@ export function AdminProjectDetailPage() {
         category: 'deliverable',
       });
 
-      if (fErr) {
+      if (dbErr) {
         setDelivering(false);
-        setErrorMsg(fErr.message);
+        setErrorMsg(dbErr.message);
         return;
       }
     }
 
-    const parts = [];
-    if (handoverNote.trim()) parts.push(handoverNote.trim());
-    if (handoverLink.trim()) parts.push(`Link/Build: ${handoverLink.trim()}`);
-    if (deliverableFile) parts.push(`Deliverable file: ${deliverableFile.name}`);
+    const details = [];
+    if (handoverNote.trim()) details.push(handoverNote.trim());
+    if (handoverLink.trim()) details.push(`Link/Build: ${handoverLink.trim()}`);
+    if (deliverableFile) details.push(`File: ${deliverableFile.name}`);
 
-    if (parts.length > 0 && project) {
+    if (details.length > 0 && project) {
       await supabase.from('project_updates').insert({
         project_id: id,
         author_id: user?.id || null,
         previous_status: project.status,
         new_status: project.status,
         progress_percent: project.progress_percent || 0,
-        note: `Handover — ${parts.join(' • ')}`,
+        note: `Deliverable / Handover — ${details.join(' • ')}`,
       });
     }
 
     setDelivering(false);
     setDeliverableFile(null);
-    setHandoverNote('');
     setHandoverLink('');
-    setFeedback('Deliverable / handover shared with the client.');
+    setHandoverNote('');
+    setFeedback('Deliverable and handover details shared with the client.');
     await loadProject();
   };
 
@@ -136,11 +132,11 @@ export function AdminProjectDetailPage() {
         <form onSubmit={handleDeliverWork} className="nx-stack-md">
           <div className="nx-grid-2">
             <div className="nx-field">
-              <label className="nx-label" htmlFor="deliv-link">
+              <label className="nx-label" htmlFor="admin-deliv-link">
                 Build / repo / release link (optional)
               </label>
               <input
-                id="deliv-link"
+                id="admin-deliv-link"
                 type="text"
                 className="nx-input"
                 placeholder="e.g. TestFlight / APK / repo / staging URL"
@@ -148,12 +144,13 @@ export function AdminProjectDetailPage() {
                 onChange={(e) => setHandoverLink(e.target.value)}
               />
             </div>
+
             <div className="nx-field">
-              <label className="nx-label" htmlFor="deliv-file">
+              <label className="nx-label" htmlFor="admin-deliv-file">
                 Deliverable file / build bundle (optional)
               </label>
               <input
-                id="deliv-file"
+                id="admin-deliv-file"
                 type="file"
                 onChange={(e) => setDeliverableFile(e.target.files?.[0] || null)}
               />
@@ -161,14 +158,14 @@ export function AdminProjectDetailPage() {
           </div>
 
           <div className="nx-field">
-            <label className="nx-label" htmlFor="deliv-note">
+            <label className="nx-label" htmlFor="admin-deliv-note">
               Handover notes
             </label>
             <input
-              id="deliv-note"
+              id="admin-deliv-note"
               type="text"
               className="nx-input"
-              placeholder="e.g. Release notes, credentials location, or setup instructions"
+              placeholder="e.g. Release version, test credentials, or setup notes"
               value={handoverNote}
               onChange={(e) => setHandoverNote(e.target.value)}
             />
@@ -182,7 +179,7 @@ export function AdminProjectDetailPage() {
         {deliverableFiles.length > 0 && (
           <div className="nx-stack-sm" style={{ paddingTop: 8 }}>
             <div className="nx-small" style={{ fontWeight: 700 }}>
-              Uploaded deliverables
+              Delivered files
             </div>
             {deliverableFiles.map((f) => (
               <div key={f.id} className="nx-small">

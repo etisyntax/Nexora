@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Button, DataTable, StatusPill } from '../../components/ui/Primitives';
+import { Button, Card, DataTable, StatusPill } from '../../components/ui/Primitives';
 import { useAuth } from '../../context/AuthContext';
 import { supabase } from '../../lib/supabase';
 import { formatDate } from '../../lib/formatters';
@@ -8,31 +8,101 @@ import { formatDate } from '../../lib/formatters';
 export function EmployeeProjectsPage() {
   const { user } = useAuth();
   const [projects, setProjects] = useState([]);
+  const [selectedProject, setSelectedProject] = useState(null);
+  const [deliverableFile, setDeliverableFile] = useState(null);
+  const [handoverLink, setHandoverLink] = useState('');
+  const [handoverNote, setHandoverNote] = useState('');
+  const [sending, setSending] = useState(false);
+  const [msg, setMsg] = useState('');
+  const [errMsg, setErrMsg] = useState('');
 
-  useEffect(() => {
+  const loadProjects = async () => {
     if (!user?.id) return;
-    let active = true;
-
-    supabase
+    const { data } = await supabase
       .from('projects')
       .select(
-        'id, title, progress_percent, deadline, status, profiles!projects_client_id_fkey(full_name)'
+        'id, title, progress_percent, deadline, status, client_id, profiles!projects_client_id_fkey(full_name)'
       )
       .eq('assigned_employee_id', user.id)
       .eq('is_archived', false)
-      .order('created_at', { ascending: false })
-      .then(({ data }) => {
-        if (active) setProjects(data || []);
+      .order('created_at', { ascending: false });
+    setProjects(data || []);
+  };
+
+  useEffect(() => {
+    void loadProjects();
+  }, [user?.id]);
+
+  const handleSendDeliverable = async (e) => {
+    e.preventDefault();
+    if (!selectedProject || (!deliverableFile && !handoverLink.trim() && !handoverNote.trim())) {
+      return;
+    }
+    setSending(true);
+    setMsg('');
+    setErrMsg('');
+
+    if (deliverableFile) {
+      const uploaderId = user?.id || selectedProject.client_id;
+      const storagePath = `${uploaderId}/deliverables/${selectedProject.id}/${Date.now()}-${deliverableFile.name}`;
+      const { error: upErr } = await supabase.storage
+        .from('project-files')
+        .upload(storagePath, deliverableFile);
+
+      if (upErr) {
+        setSending(false);
+        setErrMsg(upErr.message);
+        return;
+      }
+
+      const { error: dbErr } = await supabase.from('project_files').insert({
+        project_id: selectedProject.id,
+        uploaded_by: user?.id || null,
+        file_name: deliverableFile.name,
+        file_size: deliverableFile.size,
+        mime_type: deliverableFile.type || 'application/octet-stream',
+        storage_path: storagePath,
+        category: 'deliverable',
       });
 
-    return () => {
-      active = false;
-    };
-  }, [user?.id]);
+      if (dbErr) {
+        setSending(false);
+        setErrMsg(dbErr.message);
+        return;
+      }
+    }
+
+    const parts = [];
+    if (handoverNote.trim()) parts.push(handoverNote.trim());
+    if (handoverLink.trim()) parts.push(`Link/Build: ${handoverLink.trim()}`);
+    if (deliverableFile) parts.push(`File: ${deliverableFile.name}`);
+
+    if (parts.length > 0) {
+      await supabase.from('project_updates').insert({
+        project_id: selectedProject.id,
+        author_id: user?.id || null,
+        previous_status: selectedProject.status,
+        new_status: selectedProject.status,
+        progress_percent: selectedProject.progress_percent || 0,
+        note: `Deliverable / Handover — ${parts.join(' • ')}`,
+      });
+    }
+
+    setSending(false);
+    setDeliverableFile(null);
+    setHandoverLink('');
+    setHandoverNote('');
+    setMsg(`Deliverable sent for ${selectedProject.title}.`);
+    await loadProjects();
+  };
 
   return (
     <div className="nx-stack-lg">
       <h1 style={{ margin: 0 }}>Assigned projects</h1>
+
+      {errMsg && <div className="nx-alert nx-alert-error">{errMsg}</div>}
+      {msg && <div className="nx-alert nx-alert-success">{msg}</div>}
+
       <DataTable
         columns={[
           { key: 'title', label: 'Project', render: (p) => <strong>{p.title}</strong> },
@@ -44,17 +114,90 @@ export function EmployeeProjectsPage() {
             key: 'action',
             label: '',
             render: (p) => (
-              <Link to={`/employee/projects/${p.id}`}>
-                <Button size="sm" variant="secondary">
-                  Open
+              <div className="nx-row" style={{ gap: 8 }}>
+                <Button
+                  size="sm"
+                  variant="primary"
+                  onClick={() => {
+                    setSelectedProject(p);
+                    setMsg('');
+                    setErrMsg('');
+                  }}
+                >
+                  Deliver
                 </Button>
-              </Link>
+                <Link to={`/employee/projects/${p.id}`}>
+                  <Button size="sm" variant="secondary">
+                    Open
+                  </Button>
+                </Link>
+              </div>
             ),
           },
         ]}
         rows={projects}
         emptyTitle="No assigned projects"
       />
+
+      {selectedProject && (
+        <Card className="nx-stack-md" style={{ maxWidth: 640 }}>
+          <div className="nx-row-between">
+            <h2 className="nx-card-title" style={{ margin: 0 }}>
+              Deliver work — {selectedProject.title}
+            </h2>
+            <Button size="sm" variant="ghost" onClick={() => setSelectedProject(null)}>
+              Close
+            </Button>
+          </div>
+
+          <form onSubmit={handleSendDeliverable} className="nx-stack-md">
+            <div className="nx-grid-2">
+              <div className="nx-field">
+                <label className="nx-label" htmlFor="emp-deliv-link">
+                  Build / repo / release link (optional)
+                </label>
+                <input
+                  id="emp-deliv-link"
+                  type="text"
+                  className="nx-input"
+                  placeholder="e.g. TestFlight / APK / repo URL"
+                  value={handoverLink}
+                  onChange={(e) => setHandoverLink(e.target.value)}
+                />
+              </div>
+
+              <div className="nx-field">
+                <label className="nx-label" htmlFor="emp-deliv-file">
+                  Deliverable file / build (optional)
+                </label>
+                <input
+                  id="emp-deliv-file"
+                  type="file"
+                  onChange={(e) => setDeliverableFile(e.target.files?.[0] || null)}
+                />
+              </div>
+            </div>
+
+            <div className="nx-field">
+              <label className="nx-label" htmlFor="emp-deliv-note">
+                Handover notes
+              </label>
+              <input
+                id="emp-deliv-note"
+                type="text"
+                className="nx-input"
+                placeholder="e.g. Build notes, instructions, or completion summary"
+                value={handoverNote}
+                onChange={(e) => setHandoverNote(e.target.value)}
+              />
+            </div>
+
+            <Button type="submit" disabled={sending}>
+              {sending ? 'Sending...' : 'Send Deliverable'}
+            </Button>
+          </form>
+        </Card>
+      )}
     </div>
   );
 }
