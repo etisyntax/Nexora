@@ -7,8 +7,24 @@ import { formatNaira } from '../../lib/formatters';
 
 const FALLBACK_SERVICES = [
   {
+    id: 'web-development',
+    title: 'Web Development',
+    summary:
+      'Responsive websites and web builds crafted for speed, clarity, and everyday business growth.',
+    starting_price: 550000,
+    isFallback: true,
+  },
+  {
+    id: 'mobile-app-development',
+    title: 'Mobile App Development',
+    summary:
+      'Mobile applications built for Android and iOS with clear milestone builds and release handoffs.',
+    starting_price: 1500000,
+    isFallback: true,
+  },
+  {
     id: 'web-platform',
-    title: 'Custom Web Application',
+    title: 'Web & Cloud Platform',
     summary:
       'Full-stack React and PostgreSQL web applications built for internal operations, bookings, inventory, and customer workflows.',
     starting_price: 850000,

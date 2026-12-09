@@ -34,10 +34,26 @@ const STEPS = [
 
 const CAPABILITIES = [
   {
-    category: 'Web & Systems',
+    category: 'Web & Mobile',
+    price: 'From ₦550,000',
+    title: 'Web Development',
+    description: 'Clean, responsive websites built for speed and everyday business growth.',
+    deliverables: ['Responsive build', 'Live deployment', 'Handoff docs'],
+    popular: false,
+  },
+  {
+    category: 'Mobile Engineering',
+    price: 'From ₦1,500,000',
+    title: 'Mobile App Development',
+    description: 'Android & iOS apps with milestone builds and structured release handoffs.',
+    deliverables: ['Mobile build', 'Release notes', 'Source & handoff'],
+    popular: false,
+  },
+  {
+    category: 'Web & Cloud Platform',
     price: 'From ₦850,000',
-    title: 'Custom Web Apps',
-    description: 'React & PostgreSQL apps for operations, bookings, and workflows.',
+    title: 'Web & Cloud Systems',
+    description: 'React & PostgreSQL platforms for operations, bookings, and workflows.',
     deliverables: ['Live deployment', 'Source code', 'Handoff docs'],
     popular: false,
   },
@@ -143,7 +159,7 @@ export function HomePage() {
         </div>
       </section>
 
-      {/* 3. What We Build (No Past Work / Full Pricing buttons) */}
+      {/* 3. What We Build */}
       <section id="what-we-build" className="nx-surface-band">
         <div className="nx-container nx-section">
           <div className="nx-v2-split-layout">
@@ -190,7 +206,7 @@ export function HomePage() {
         </div>
       </section>
 
-      {/* 4. Why NEXORA (Replaces Timeline) */}
+      {/* 4. Why NEXORA */}
       <section className="nx-container nx-section nx-stack-lg">
         <div>
           <span className="nx-v2-kicker">Why NEXORA</span>

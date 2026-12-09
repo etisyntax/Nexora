@@ -17,6 +17,11 @@ export function ClientRequestsPage() {
   const [msg, setMsg] = useState('');
   const [errMsg, setErrMsg] = useState('');
 
+  // Post-creation file upload state for an existing request
+  const [attachRequestId, setAttachRequestId] = useState('');
+  const [extraFile, setExtraFile] = useState(null);
+  const [uploadingExtra, setUploadingExtra] = useState(false);
+
   const loadData = async () => {
     if (!user?.id) return;
     const [reqRes, srvRes] = await Promise.all([
@@ -37,6 +42,29 @@ export function ClientRequestsPage() {
   useEffect(() => {
     void loadData();
   }, [user?.id]);
+
+  const uploadRequestFile = async (requestId, targetFile) => {
+    if (!user?.id || !requestId || !targetFile) return { error: 'Missing file or request.' };
+    const storagePath = `${user.id}/requests/${requestId}/${Date.now()}-${targetFile.name}`;
+    const { error: upErr } = await supabase.storage
+      .from('project-files')
+      .upload(storagePath, targetFile);
+
+    if (upErr) return { error: upErr.message };
+
+    const { error: dbErr } = await supabase.from('project_files').insert({
+      request_id: requestId,
+      uploaded_by: user.id,
+      file_name: targetFile.name,
+      file_size: targetFile.size,
+      mime_type: targetFile.type || 'application/octet-stream',
+      storage_path: storagePath,
+      category: 'client_supporting_doc',
+    });
+
+    if (dbErr) return { error: dbErr.message };
+    return { error: null };
+  };
 
   const handleCreate = async (e) => {
     e.preventDefault();
@@ -65,23 +93,10 @@ export function ClientRequestsPage() {
       return;
     }
 
+    let uploadWarning = '';
     if (file && createdReq?.id) {
-      const storagePath = `${user.id}/requests/${createdReq.id}/${Date.now()}-${file.name}`;
-      const { error: upErr } = await supabase.storage
-        .from('project-files')
-        .upload(storagePath, file);
-
-      if (!upErr) {
-        await supabase.from('project_files').insert({
-          request_id: createdReq.id,
-          uploaded_by: user.id,
-          file_name: file.name,
-          file_size: file.size,
-          mime_type: file.type || 'application/octet-stream',
-          storage_path: storagePath,
-          category: 'client_supporting_doc',
-        });
-      }
+      const { error: upErr } = await uploadRequestFile(createdReq.id, file);
+      if (upErr) uploadWarning = ` (File upload failed: ${upErr})`;
     }
 
     setSubmitting(false);
@@ -90,7 +105,27 @@ export function ClientRequestsPage() {
     setBudget('');
     setDeadline('');
     setFile(null);
-    setMsg('Project request submitted.');
+    setMsg(`Project request submitted.${uploadWarning}`);
+    await loadData();
+  };
+
+  const handleAttachExisting = async (e) => {
+    e.preventDefault();
+    if (!attachRequestId || !extraFile) return;
+    setMsg('');
+    setErrMsg('');
+    setUploadingExtra(true);
+
+    const { error } = await uploadRequestFile(attachRequestId, extraFile);
+    setUploadingExtra(false);
+
+    if (error) {
+      setErrMsg(error);
+      return;
+    }
+
+    setExtraFile(null);
+    setMsg('Supporting file uploaded to your request.');
     await loadData();
   };
 
@@ -107,18 +142,87 @@ export function ClientRequestsPage() {
       label: 'Team Note',
       render: (r) => <span className="nx-small">{r.reviewer_notes || '—'}</span>,
     },
+    {
+      key: 'upload',
+      label: 'Files',
+      render: (r) => (
+        <Button
+          size="sm"
+          variant="secondary"
+          onClick={() => {
+            setAttachRequestId(r.id);
+            setExtraFile(null);
+            setMsg('');
+            setErrMsg('');
+          }}
+        >
+          + Upload File
+        </Button>
+      ),
+    },
   ];
 
   return (
     <div className="nx-stack-lg">
       <h1 style={{ margin: 0 }}>My requests</h1>
 
+      {errMsg && <div className="nx-alert nx-alert-error">{errMsg}</div>}
+      {msg && <div className="nx-alert nx-alert-success">{msg}</div>}
+
       <DataTable columns={columns} rows={requests} emptyTitle="No requests submitted yet" />
+
+      {requests.length > 0 && (
+        <Card className="nx-stack-md" style={{ maxWidth: 640 }}>
+          <div className="nx-row-between">
+            <h2 className="nx-card-title" style={{ margin: 0 }}>
+              Add proposal or roadmap to an existing request
+            </h2>
+            {attachRequestId && (
+              <Button size="sm" variant="ghost" onClick={() => setAttachRequestId('')}>
+                Clear
+              </Button>
+            )}
+          </div>
+          <form onSubmit={handleAttachExisting} className="nx-stack-md">
+            <div className="nx-field">
+              <label className="nx-label" htmlFor="attach-req-select">
+                Select request
+              </label>
+              <select
+                id="attach-req-select"
+                className="nx-select"
+                value={attachRequestId}
+                onChange={(e) => setAttachRequestId(e.target.value)}
+                required
+              >
+                <option value="">Choose a request</option>
+                {requests.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.title}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="nx-field">
+              <label className="nx-label" htmlFor="attach-req-file">
+                Proposal / roadmap file
+              </label>
+              <input
+                id="attach-req-file"
+                type="file"
+                onChange={(e) => setExtraFile(e.target.files?.[0] || null)}
+                required
+              />
+            </div>
+            <Button type="submit" size="sm" disabled={uploadingExtra || !extraFile}>
+              {uploadingExtra ? 'Uploading...' : 'Upload File'}
+            </Button>
+          </form>
+        </Card>
+      )}
 
       <Card className="nx-stack-md" style={{ maxWidth: 640 }}>
         <h2 className="nx-card-title">New project request</h2>
-        {errMsg && <div className="nx-alert nx-alert-error">{errMsg}</div>}
-        {msg && <div className="nx-alert nx-alert-success">{msg}</div>}
 
         <form onSubmit={handleCreate} className="nx-stack-md">
           <div className="nx-field">
@@ -199,7 +303,7 @@ export function ClientRequestsPage() {
 
           <div className="nx-field">
             <label className="nx-label" htmlFor="req-file">
-              Supporting files
+              Supporting files (optional — can also be uploaded later)
             </label>
             <input
               id="req-file"

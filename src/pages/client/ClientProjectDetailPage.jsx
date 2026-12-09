@@ -13,6 +13,8 @@ export function ClientProjectDetailPage() {
   const [files, setFiles] = useState([]);
   const [messages, setMessages] = useState([]);
   const [replyText, setReplyText] = useState('');
+  const [uploadFile, setUploadFile] = useState(null);
+  const [uploading, setUploading] = useState(false);
   const [approving, setApproving] = useState(false);
   const [feedback, setFeedback] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
@@ -45,6 +47,45 @@ export function ClientProjectDetailPage() {
   useEffect(() => {
     void loadProject();
   }, [id]);
+
+  const handleClientFileUpload = async (e) => {
+    e.preventDefault();
+    if (!user?.id || !id || !uploadFile) return;
+    setUploading(true);
+    setErrorMsg('');
+    setFeedback('');
+
+    const storagePath = `${user.id}/projects/${id}/${Date.now()}-${uploadFile.name}`;
+    const { error: upErr } = await supabase.storage
+      .from('project-files')
+      .upload(storagePath, uploadFile);
+
+    if (upErr) {
+      setUploading(false);
+      setErrorMsg(upErr.message);
+      return;
+    }
+
+    const { error: dbErr } = await supabase.from('project_files').insert({
+      project_id: id,
+      uploaded_by: user.id,
+      file_name: uploadFile.name,
+      file_size: uploadFile.size,
+      mime_type: uploadFile.type || 'application/octet-stream',
+      storage_path: storagePath,
+      category: 'client_supporting_doc',
+    });
+
+    setUploading(false);
+    if (dbErr) {
+      setErrorMsg(dbErr.message);
+      return;
+    }
+
+    setUploadFile(null);
+    setFeedback('Document uploaded to project.');
+    await loadProject();
+  };
 
   const handleApproveWork = async () => {
     if (!user?.id || !project || project.status === 'completed') return;
@@ -102,6 +143,8 @@ export function ClientProjectDetailPage() {
     return <p className="nx-muted">Loading project...</p>;
   }
 
+  const deliverableFiles = files.filter((f) => f.category === 'deliverable');
+
   return (
     <div className="nx-stack-lg">
       <div className="nx-row-between">
@@ -123,9 +166,32 @@ export function ClientProjectDetailPage() {
       {errorMsg && <div className="nx-alert nx-alert-error">{errorMsg}</div>}
       {feedback && <div className="nx-alert nx-alert-success">{feedback}</div>}
 
+      <Card className="nx-stack-md">
+        <h2 className="nx-card-title">Deliverables &amp; handover</h2>
+        {deliverableFiles.length === 0 ? (
+          <p className="nx-muted" style={{ margin: 0 }}>
+            Build packages, release links, and handover files will appear here as your team delivers them.
+          </p>
+        ) : (
+          <div className="nx-stack-sm">
+            {deliverableFiles.map((f) => (
+              <div key={f.id} className="nx-row-between">
+                <div>
+                  <strong>{f.file_name}</strong>
+                  <div className="nx-small">Deliverable</div>
+                </div>
+                <Button size="sm" variant="primary" onClick={() => handleDownload(f.storage_path)}>
+                  Download
+                </Button>
+              </div>
+            ))}
+          </div>
+        )}
+      </Card>
+
       <div className="nx-grid-2">
         <Card className="nx-stack-md">
-          <h2 className="nx-card-title">Milestones</h2>
+          <h2 className="nx-card-title">Milestones &amp; handover notes</h2>
           {updates.length === 0 ? (
             <p className="nx-muted">No updates posted yet.</p>
           ) : (
@@ -155,6 +221,23 @@ export function ClientProjectDetailPage() {
               </div>
             ))
           )}
+
+          <form onSubmit={handleClientFileUpload} className="nx-stack-sm" style={{ paddingTop: 8 }}>
+            <label className="nx-label" htmlFor="client-proj-file">
+              Upload proposal, roadmap, or reference file
+            </label>
+            <div className="nx-row">
+              <input
+                id="client-proj-file"
+                type="file"
+                onChange={(e) => setUploadFile(e.target.files?.[0] || null)}
+                required
+              />
+              <Button type="submit" size="sm" variant="secondary" disabled={uploading || !uploadFile}>
+                {uploading ? 'Uploading...' : 'Upload'}
+              </Button>
+            </div>
+          </form>
         </Card>
       </div>
 
