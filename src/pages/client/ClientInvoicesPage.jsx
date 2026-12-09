@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button, Card, DataTable, StatCard, StatusPill } from '../../components/ui/Primitives';
 import { useAuth } from '../../context/AuthContext';
 import { supabase } from '../../lib/supabase';
@@ -7,6 +7,7 @@ import { formatDate, formatNaira } from '../../lib/formatters';
 export function ClientInvoicesPage() {
   const { user } = useAuth();
   const [invoices, setInvoices] = useState([]);
+  const [pendingInvoiceIds, setPendingInvoiceIds] = useState(() => new Set());
   const [activeInvoice, setActiveInvoice] = useState(null);
   const [amount, setAmount] = useState('');
   const [paymentMethod, setPaymentMethod] = useState('bank_transfer');
@@ -14,16 +15,28 @@ export function ClientInvoicesPage() {
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
+  const submittingRef = useRef(false);
 
   const loadInvoices = async () => {
     if (!user?.id) return;
-    const { data } = await supabase
-      .from('invoices_with_current_status')
-      .select('id, invoice_number, amount_due, amount_paid, due_date, effective_status, projects(title)')
-      .eq('client_id', user.id)
-      .eq('is_archived', false)
-      .order('created_at', { ascending: false });
-    setInvoices(data || []);
+    const [invRes, payRes] = await Promise.all([
+      supabase
+        .from('invoices_with_current_status')
+        .select('id, invoice_number, amount_due, amount_paid, due_date, effective_status, projects(title)')
+        .eq('client_id', user.id)
+        .eq('is_archived', false)
+        .order('created_at', { ascending: false }),
+      supabase
+        .from('payments')
+        .select('invoice_id')
+        .eq('client_id', user.id)
+        .eq('status', 'pending'),
+    ]);
+
+    setInvoices(invRes.data || []);
+    setPendingInvoiceIds(
+      new Set((payRes.data || []).map((p) => p.invoice_id).filter(Boolean))
+    );
   };
 
   useEffect(() => {
@@ -31,6 +44,7 @@ export function ClientInvoicesPage() {
   }, [user?.id]);
 
   const openPaymentForm = (inv) => {
+    if (submittingRef.current || pendingInvoiceIds.has(inv.id)) return;
     const remaining = Math.max(Number(inv.amount_due) - Number(inv.amount_paid), 0);
     setActiveInvoice(inv);
     setAmount(String(remaining));
@@ -42,13 +56,17 @@ export function ClientInvoicesPage() {
 
   const handlePaymentSubmit = async (e) => {
     e.preventDefault();
-    if (!user?.id || !activeInvoice) return;
+    if (!user?.id || !activeInvoice || submittingRef.current) return;
+
+    submittingRef.current = true;
+    setSubmitting(true);
     setErrorMsg('');
     setSuccessMsg('');
-    setSubmitting(true);
+
+    const targetInvoice = activeInvoice;
 
     const { error } = await supabase.from('payments').insert({
-      invoice_id: activeInvoice.id,
+      invoice_id: targetInvoice.id,
       client_id: user.id,
       amount: Number(amount),
       payment_method: paymentMethod,
@@ -56,16 +74,24 @@ export function ClientInvoicesPage() {
       status: 'pending',
     });
 
-    setSubmitting(false);
     if (error) {
+      submittingRef.current = false;
+      setSubmitting(false);
       setErrorMsg(error.message);
       return;
     }
 
-    setSuccessMsg(
-      `Payment submitted for ${activeInvoice.invoice_number}. An admin will verify it shortly.`
-    );
+    setPendingInvoiceIds((prev) => {
+      const next = new Set(prev);
+      next.add(targetInvoice.id);
+      return next;
+    });
     setActiveInvoice(null);
+    setSubmitting(false);
+    submittingRef.current = false;
+    setSuccessMsg(
+      `Payment submitted for ${targetInvoice.invoice_number}. Admin will verify shortly.`
+    );
     await loadInvoices();
   };
 
@@ -87,14 +113,22 @@ export function ClientInvoicesPage() {
     {
       key: 'action',
       label: '',
-      render: (i) =>
-        i.effective_status === 'paid' ? (
-          <span className="nx-small">Settled</span>
-        ) : (
-          <Button size="sm" variant="primary" onClick={() => openPaymentForm(i)}>
-            Submit Payment
+      render: (i) => {
+        if (i.effective_status === 'paid') {
+          return <span className="nx-small">Settled</span>;
+        }
+        const isPending = pendingInvoiceIds.has(i.id);
+        return (
+          <Button
+            size="sm"
+            variant="primary"
+            disabled={isPending || submitting}
+            onClick={() => openPaymentForm(i)}
+          >
+            {isPending ? 'Pending Verification' : 'Submit Payment'}
           </Button>
-        ),
+        );
+      },
     },
   ];
 
@@ -118,7 +152,12 @@ export function ClientInvoicesPage() {
             <h2 className="nx-card-title" style={{ margin: 0 }}>
               Submit payment — {activeInvoice.invoice_number}
             </h2>
-            <Button size="sm" variant="ghost" onClick={() => setActiveInvoice(null)}>
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={submitting}
+              onClick={() => setActiveInvoice(null)}
+            >
               Close
             </Button>
           </div>
@@ -136,6 +175,7 @@ export function ClientInvoicesPage() {
                 className="nx-input"
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
+                disabled={submitting}
                 required
               />
             </div>
@@ -149,6 +189,7 @@ export function ClientInvoicesPage() {
                 className="nx-select"
                 value={paymentMethod}
                 onChange={(e) => setPaymentMethod(e.target.value)}
+                disabled={submitting}
               >
                 <option value="bank_transfer">Bank Transfer</option>
                 <option value="card">Card</option>
@@ -167,11 +208,12 @@ export function ClientInvoicesPage() {
                 placeholder="e.g. NIP-983746251"
                 value={reference}
                 onChange={(e) => setReference(e.target.value)}
+                disabled={submitting}
                 required
               />
             </div>
 
-            <Button type="submit" disabled={submitting}>
+            <Button type="submit" disabled={submitting || pendingInvoiceIds.has(activeInvoice.id)}>
               {submitting ? 'Submitting...' : 'Confirm Payment Submission'}
             </Button>
           </form>
