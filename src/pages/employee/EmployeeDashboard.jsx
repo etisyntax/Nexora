@@ -142,7 +142,7 @@ export function EmployeeDashboard() {
                       style={{
                         height: 7,
                         borderRadius: 999,
-                        background: '#e2e8f0',
+                        background: 'var(--nx-surface-tinted)',
                         overflow: 'hidden',
                       }}
                     >
@@ -150,7 +150,7 @@ export function EmployeeDashboard() {
                         style={{
                           width: `${p.progress_percent || 0}%`,
                           height: '100%',
-                          background: isOverdue ? '#dc2626' : '#d97706',
+                          background: isOverdue ? 'var(--nx-error-text)' : 'var(--nx-accent)',
                           borderRadius: 999,
                         }}
                       />

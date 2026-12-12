@@ -102,16 +102,16 @@ export function AboutPage() {
         <div className="nx-cta-banner">
           <div className="nx-row-between">
             <div style={{ maxWidth: 540 }}>
-              <h2 style={{ margin: '0 0 6px', fontSize: '1.4rem', color: '#ffffff' }}>
+              <h2 style={{ margin: '0 0 6px', fontSize: '1.4rem', color: 'var(--nx-text-on-dark)' }}>
                 Ready to scope your build?
               </h2>
-              <p style={{ margin: 0, color: '#cbd5e1', fontSize: '0.94rem' }}>
+              <p style={{ margin: 0, color: 'var(--nx-text-on-dark-muted)', fontSize: '0.94rem' }}>
                 Send us your requirements or create a client account to submit a project request.
               </p>
             </div>
             <div className="nx-row" style={{ flexWrap: 'wrap' }}>
               <Link to="/register">
-                <Button variant="primary">Create Client Account</Button>
+                <Button variant="accent">Create Client Account</Button>
               </Link>
               <Link to="/contact">
                 <Button variant="dark-outline">Contact Team</Button>

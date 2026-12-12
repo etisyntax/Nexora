@@ -29,8 +29,9 @@ export function Button({
 }
 
 export function StatusPill({ status }) {
-  const label = (status || 'unknown').replace(/_/g, ' ');
-  return <span className="nx-badge">{label}</span>;
+  const key = status || 'unknown';
+  const label = key.replace(/_/g, ' ');
+  return <span className={`nx-pill nx-pill-${key}`}>{label}</span>;
 }
 
 export function StatCard({ label, value, helper }) {

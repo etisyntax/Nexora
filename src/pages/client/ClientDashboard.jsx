@@ -166,7 +166,7 @@ export function ClientDashboard() {
                     style={{
                       height: 7,
                       borderRadius: 999,
-                      background: '#e2e8f0',
+                      background: 'var(--nx-surface-tinted)',
                       overflow: 'hidden',
                     }}
                   >

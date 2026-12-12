@@ -80,7 +80,7 @@ export function ClientProjectsPage() {
                   style={{
                     height: 8,
                     borderRadius: 999,
-                    background: '#e2e8f0',
+                    background: 'var(--nx-surface-tinted)',
                     overflow: 'hidden',
                   }}
                 >
@@ -88,7 +88,7 @@ export function ClientProjectsPage() {
                     style={{
                       width: `${proj.progress_percent || 0}%`,
                       height: '100%',
-                      background: '#d97706',
+                      background: 'var(--nx-accent)',
                       borderRadius: 999,
                     }}
                   />

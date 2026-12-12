@@ -109,7 +109,7 @@ export function HomePage() {
             </p>
             <div className="nx-v2-actions">
               <Link to="/register">
-                <Button variant="primary">Create Client Account</Button>
+                <Button variant="accent">Create Client Account</Button>
               </Link>
               <Link to="/login">
                 <Button variant="dark-outline">Sign In</Button>
@@ -231,16 +231,16 @@ export function HomePage() {
         <div className="nx-cta-banner">
           <div className="nx-row-between">
             <div style={{ maxWidth: 520 }}>
-              <h2 style={{ margin: '0 0 8px', fontSize: '1.55rem', color: '#ffffff' }}>
+              <h2 style={{ margin: '0 0 8px', fontSize: '1.55rem', color: 'var(--nx-text-on-dark)' }}>
                 Ready to build?
               </h2>
-              <p style={{ margin: 0, color: '#cbd5e1', fontSize: '0.95rem' }}>
+              <p style={{ margin: 0, color: 'var(--nx-text-on-dark-muted)', fontSize: '0.95rem' }}>
                 Create a client account, upload your brief, and let our team handle the build.
               </p>
             </div>
             <div className="nx-row" style={{ flexWrap: 'wrap' }}>
               <Link to="/register">
-                <Button variant="primary">Create Client Account</Button>
+                <Button variant="accent">Create Client Account</Button>
               </Link>
               <Link to="/contact">
                 <Button variant="dark-outline">Contact Us</Button>

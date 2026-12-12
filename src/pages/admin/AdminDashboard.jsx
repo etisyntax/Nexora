@@ -98,7 +98,7 @@ export function AdminDashboard() {
             <h2 className="nx-card-title" style={{ margin: 0 }}>
               Billing &amp; collection health
             </h2>
-            <span className="nx-small" style={{ fontWeight: 700, color: '#0f172a' }}>
+            <span className="nx-small" style={{ fontWeight: 700, color: 'var(--nx-text)' }}>
               {collectionRate}% collected
             </span>
           </div>
@@ -107,7 +107,7 @@ export function AdminDashboard() {
             style={{
               height: 10,
               borderRadius: 999,
-              background: '#e2e8f0',
+              background: 'var(--nx-surface-tinted)',
               overflow: 'hidden',
             }}
           >
@@ -115,7 +115,7 @@ export function AdminDashboard() {
               style={{
                 width: `${collectionRate}%`,
                 height: '100%',
-                background: '#2563eb',
+                background: 'var(--nx-accent)',
                 borderRadius: 999,
                 transition: 'width 0.3s ease',
               }}
@@ -124,10 +124,10 @@ export function AdminDashboard() {
 
           <div className="nx-row-between" style={{ fontSize: '0.88rem' }}>
             <span className="nx-muted">
-              Total billed: <strong style={{ color: '#0f172a' }}>{formatNaira(totalBilled)}</strong>
+              Total billed: <strong style={{ color: 'var(--nx-text)' }}>{formatNaira(totalBilled)}</strong>
             </span>
             <span className="nx-muted">
-              Invoices issued: <strong style={{ color: '#0f172a' }}>{invoices.length}</strong>
+              Invoices issued: <strong style={{ color: 'var(--nx-text)' }}>{invoices.length}</strong>
             </span>
           </div>
 

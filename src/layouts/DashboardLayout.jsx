@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { Wordmark } from '../components/brand/Wordmark';
 
 function NavIcon({ label = '' }) {
   const key = label.toLowerCase();
@@ -108,25 +109,11 @@ export function DashboardLayout({ portalTitle, navItems }) {
       <aside className="nx-sidebar">
         <div className="nx-stack-md">
           <div className="nx-row-between" style={{ padding: '4px 8px' }}>
-            <div className="nx-row">
-              <span
-                style={{
-                  width: 30,
-                  height: 30,
-                  borderRadius: 8,
-                  background: '#2563eb',
-                  color: '#ffffff',
-                  display: 'grid',
-                  placeItems: 'center',
-                  fontWeight: 800,
-                }}
-              >
-                N
-              </span>
-              <div>
-                <div style={{ fontWeight: 800, color: '#ffffff', fontSize: '0.96rem' }}>NEXORA</div>
-                <div style={{ fontSize: '0.76rem', color: '#94a3b8' }}>{portalTitle}</div>
-              </div>
+            <div>
+              <Link to="/" aria-label="Nexora home">
+                <Wordmark tone="light" size={26} />
+              </Link>
+              <div className="nx-sidebar-portal">{portalTitle}</div>
             </div>
 
             <button
@@ -160,7 +147,7 @@ export function DashboardLayout({ portalTitle, navItems }) {
           style={{ borderTop: '1px solid rgba(255,255,255,0.1)', paddingTop: 14 }}
         >
           <Link to="/" className="nx-side-link" style={{ fontSize: '0.86rem' }}>
-            <span>← Public Website</span>
+            <span>Public website</span>
           </Link>
 
           <button type="button" onClick={handleSignOut} className="nx-signout-btn">
@@ -173,9 +160,6 @@ export function DashboardLayout({ portalTitle, navItems }) {
         <header className="nx-topbar">
           <div className="nx-row" style={{ gap: 10 }}>
             <span className="nx-topbar-badge">{portalTitle}</span>
-            <span className="nx-small" style={{ color: 'var(--nx-text-muted)' }}>
-              Workspace
-            </span>
           </div>
 
           <div className="nx-row" style={{ gap: 12 }}>
@@ -197,9 +181,6 @@ export function DashboardLayout({ portalTitle, navItems }) {
               </div>
             </div>
 
-            <button type="button" onClick={handleSignOut} className="nx-btn nx-btn-secondary nx-btn-sm">
-              Sign Out
-            </button>
           </div>
         </header>
 
