@@ -12,6 +12,10 @@ import { supabase } from '../../lib/supabase';
  * - Files are uploaded to the project-files bucket and sent as a message whose
  *   body is FILE_V1::{name,path,size}, rendered as a file bubble.
  * - `events` (handover sent, changes requested...) are shown inline as pills.
+ * - "Seen": opening the chat marks the other person's messages as read
+ *   (mark_project_messages_read), and your last message shows Sent or Seen.
+ * - `readOnly` lets an admin follow the conversation without taking part.
+ *   `rightSideId` is whose messages sit on the right in that view.
  */
 
 const FILE_TAG = 'FILE_V1::';
@@ -55,7 +59,10 @@ function sizeLabel(bytes = 0) {
   return `${Math.max(1, Math.round(bytes / 1024))} KB`;
 }
 
-export function ProjectChat({ projectId, user, myName, counterpart, events = [] }) {
+const COLUMNS_WITH_READ = 'id, body, sender_id, created_at, read_at, profiles(full_name)';
+const COLUMNS_BASIC = 'id, body, sender_id, created_at, profiles(full_name)';
+
+export function ProjectChat({ projectId, user, myName, counterpart, events = [], readOnly = false, rightSideId, title, visible = true }) {
   const [messages, setMessages] = useState([]);
   const [names, setNames] = useState({});
   const [text, setText] = useState('');
@@ -71,23 +78,39 @@ export function ProjectChat({ projectId, user, myName, counterpart, events = [] 
   const lastTypingSent = useRef(0);
   const fileInput = useRef(null);
 
+  const rightId = readOnly ? rightSideId : user?.id;
+
   const addMessage = useCallback((msg) => {
     setMessages((prev) => (prev.some((m) => m.id === msg.id) ? prev : [...prev, msg]));
   }, []);
+
+  const patchMessage = useCallback((msg) => {
+    setMessages((prev) => prev.map((m) => (m.id === msg.id ? { ...m, read_at: msg.read_at } : m)));
+  }, []);
+
+  // Tell the database this person has seen the other side's messages.
+  const markRead = useCallback(() => {
+    if (readOnly || !projectId) return;
+    supabase.rpc('mark_project_messages_read', { p_project: projectId }).then(
+      () => {},
+      () => {}
+    );
+  }, [readOnly, projectId]);
 
   // Load history, then subscribe to new messages and typing.
   useEffect(() => {
     if (!projectId) return undefined;
     let active = true;
 
-    supabase
-      .from('messages')
-      .select('id, body, sender_id, created_at, profiles(full_name)')
-      .eq('project_id', projectId)
-      .order('created_at', { ascending: true })
+    const loadMessages = (columns) =>
+      supabase.from('messages').select(columns).eq('project_id', projectId).order('created_at', { ascending: true });
+
+    loadMessages(COLUMNS_WITH_READ)
+      .then((res) => (res.error ? loadMessages(COLUMNS_BASIC) : res))
       .then(({ data }) => {
         if (!active) return;
         const rows = data || [];
+        if (rows.some((m) => m.sender_id !== user?.id && !m.read_at)) markRead();
         setMessages(rows);
         const map = {};
         rows.forEach((m) => {
@@ -101,7 +124,15 @@ export function ProjectChat({ projectId, user, myName, counterpart, events = [] 
       .on(
         'postgres_changes',
         { event: 'INSERT', schema: 'public', table: 'messages', filter: `project_id=eq.${projectId}` },
-        (payload) => addMessage(payload.new)
+        (payload) => {
+          addMessage(payload.new);
+          if (payload.new?.sender_id !== user?.id) markRead();
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: 'UPDATE', schema: 'public', table: 'messages', filter: `project_id=eq.${projectId}` },
+        (payload) => patchMessage(payload.new)
       )
       .on('broadcast', { event: 'typing' }, ({ payload }) => {
         if (!payload || payload.userId === user?.id) return;
@@ -120,15 +151,16 @@ export function ProjectChat({ projectId, user, myName, counterpart, events = [] 
       clearTimeout(typingTimer.current);
       supabase.removeChannel(channel);
     };
-  }, [projectId, user?.id, addMessage]);
+  }, [projectId, user?.id, addMessage, patchMessage, markRead]);
 
   // Keep the newest message in view.
   useEffect(() => {
     const el = listRef.current;
     if (el) el.scrollTop = el.scrollHeight;
-  }, [messages.length, typingName]);
+  }, [messages.length, typingName, visible]);
 
   const announceTyping = () => {
+    if (readOnly) return;
     const now = Date.now();
     if (!channelRef.current || now - lastTypingSent.current < 2000) return;
     lastTypingSent.current = now;
@@ -214,12 +246,23 @@ export function ProjectChat({ projectId, user, myName, counterpart, events = [] 
 
   const counterpartName = counterpart?.name || 'Your team';
 
+  // Only my newest message carries the Sent or Seen line.
+  let lastMineId = null;
+  if (!readOnly) {
+    for (let i = messages.length - 1; i >= 0; i -= 1) {
+      if (messages[i].sender_id === user?.id) {
+        lastMineId = messages[i].id;
+        break;
+      }
+    }
+  }
+
   return (
     <section className="nx-card pc-chat">
       <header className="pc-head">
         <span className="pc-avatar pc-avatar-lg" aria-hidden="true">{initialsOf(counterpartName)}</span>
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div className="pc-name">{counterpartName}</div>
+          <div className="pc-name">{title || counterpartName}</div>
           <div className="pc-sub">{counterpart?.role || 'Project chat'}</div>
         </div>
         {live && (
@@ -231,7 +274,7 @@ export function ProjectChat({ projectId, user, myName, counterpart, events = [] 
       </header>
 
       <div className="pc-list" ref={listRef}>
-        {rows.length === 0 && <p className="pc-empty">No messages yet. Say hello.</p>}
+        {rows.length === 0 && <p className="pc-empty">{readOnly ? 'No messages yet.' : 'No messages yet. Say hello.'}</p>}
 
         {rows.map((row) => {
           if (row.kind === 'day') {
@@ -251,8 +294,10 @@ export function ProjectChat({ projectId, user, myName, counterpart, events = [] 
           }
 
           const m = row.data;
-          const mine = m.sender_id === user?.id;
-          const senderName = mine ? 'You' : names[m.sender_id] || m.profiles?.full_name || counterpartName;
+          const mine = Boolean(rightId) && m.sender_id === rightId;
+          const isMe = m.sender_id === user?.id;
+          const senderName = isMe ? 'You' : names[m.sender_id] || m.profiles?.full_name || (readOnly ? 'Member' : counterpartName);
+          const showLabel = readOnly || !isMe;
           const file = parseFileMessage(m.body);
 
           return (
@@ -273,10 +318,15 @@ export function ProjectChat({ projectId, user, myName, counterpart, events = [] 
                   <span style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{m.body}</span>
                 )}
                 <span className="pc-time">
-                  {!mine && `${senderName} · `}
+                  {showLabel && `${senderName} · `}
                   {timeLabel(m.created_at)}
                 </span>
               </div>
+              {m.id === lastMineId && (
+                <span className={`pc-seen ${m.read_at ? 'is-seen' : ''}`}>
+                  {m.read_at ? `Seen ${timeLabel(m.read_at)}` : 'Sent'}
+                </span>
+              )}
             </div>
           );
         })}
@@ -295,6 +345,10 @@ export function ProjectChat({ projectId, user, myName, counterpart, events = [] 
 
       {error && <div className="nx-alert nx-alert-error" style={{ margin: '0 14px 10px' }}>{error}</div>}
 
+      {readOnly ? (
+        <div className="pc-readonly">View only. Use Team notes to talk to the developer.</div>
+      ) : (
+      <>
       <form className="pc-form" onSubmit={handleSend}>
         <label className="pc-attach" aria-label="Attach a file" title="Attach a file">
           <input
@@ -331,6 +385,8 @@ export function ProjectChat({ projectId, user, myName, counterpart, events = [] 
         </button>
       </form>
       <div className="pc-hint">Enter to send · Shift and Enter for a new line</div>
+      </>
+      )}
     </section>
   );
 }

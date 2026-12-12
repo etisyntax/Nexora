@@ -59,13 +59,13 @@ const EMPLOYEE_NAV = [
 
 const ADMIN_NAV = [
   { to: '/admin/dashboard', label: 'Overview', end: true },
-  { to: '/admin/requests', label: 'Project Requests' },
-  { to: '/admin/projects', label: 'All Projects' },
+  { to: '/admin/requests', label: 'Requests' },
+  { to: '/admin/projects', label: 'Projects' },
   { to: '/admin/invoices', label: 'Invoices' },
   { to: '/admin/payments', label: 'Payments' },
-  { to: '/admin/users', label: 'Users & Roles' },
-  { to: '/admin/content', label: 'Services & Portfolio' },
-  { to: '/admin/inquiries', label: 'Inquiries & Tickets' },
+  { to: '/admin/users', label: 'Users' },
+  { to: '/admin/content', label: 'Site content' },
+  { to: '/admin/inquiries', label: 'Inbox' },
   { to: '/admin/profile', label: 'Profile Settings' },
 ];
 

@@ -1241,7 +1241,6 @@ img {
   border-radius: 999px;
   font-size: 0.75rem;
   font-weight: 600;
-  text-transform: capitalize;
   background: var(--nx-neutral-bg);
   color: var(--nx-neutral-text);
   white-space: nowrap;

@@ -28,9 +28,19 @@ export function Button({
   );
 }
 
+const STATUS_TEXT = {
+  under_review_by_client: 'Client reviewing',
+  in_progress: 'In progress',
+  request_submitted: 'Submitted',
+  pending_for_approval: 'Under review',
+  partially_paid: 'Part paid',
+  successful: 'Confirmed',
+};
+
 export function StatusPill({ status, label }) {
   const key = status || 'unknown';
-  const text = label || key.replace(/_/g, ' ');
+  const raw = label || STATUS_TEXT[key] || key.replace(/_/g, ' ');
+  const text = raw.charAt(0).toUpperCase() + raw.slice(1);
   return <span className={`nx-pill nx-pill-${key}`}>{text}</span>;
 }
 

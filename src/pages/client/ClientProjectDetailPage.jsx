@@ -210,6 +210,11 @@ export function ClientProjectDetailPage() {
         ]
           .filter(Boolean)
           .join(' · ')}
+        actions={
+          <Link className="nx-btn nx-btn-secondary" to={`/client/support?project=${project.id}`}>
+            Contact Nexora
+          </Link>
+        }
       />
 
       <div style={{ maxWidth: 420 }}>

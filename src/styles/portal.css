@@ -909,3 +909,181 @@ a.pt-list-item:hover .pt-list-title { color: var(--nx-accent-dark); }
 @media (max-width: 760px) {
   .pt-inbox-list { border-right: 0; border-bottom: 1px solid var(--nx-border); max-height: 320px; }
 }
+
+/* ---------- Support tickets ---------- */
+.tk-list-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--nx-border);
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--nx-text-muted);
+}
+
+.tk-list-head .pt-count {
+  font-family: var(--nx-font-mono);
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--nx-text);
+}
+
+.tk-item-subject {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tk-item-state {
+  font-size: 0.82rem;
+  color: var(--nx-text-muted);
+}
+
+.tk-item-state.is-new {
+  color: var(--nx-text);
+  font-weight: 600;
+}
+
+.tk-item-state.is-new::before {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 7px;
+  border-radius: 50%;
+  background: var(--nx-accent);
+  vertical-align: 1px;
+}
+
+.tk-thread { gap: 16px; }
+
+.tk-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 14px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--nx-border);
+}
+
+.tk-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 0.8rem;
+  color: var(--nx-text-muted);
+}
+
+.tk-subject {
+  margin: 6px 0 0;
+  font-family: var(--nx-font-display);
+  font-size: 1.35rem;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+}
+
+.tk-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.tk-tags:empty { display: none; }
+
+.tk-tag {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--nx-surface-tinted);
+  font-size: 0.78rem;
+  color: var(--nx-text);
+  text-decoration: none;
+}
+
+.tk-tag-link:hover { background: var(--nx-accent-soft); }
+
+.tk-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-height: 460px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.tk-msg {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+
+.tk-bubble {
+  flex: 1;
+  min-width: 0;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--nx-bg);
+}
+
+.tk-msg.is-team .tk-bubble {
+  background: var(--nx-accent-soft);
+}
+
+.tk-msg.is-mine .tk-bubble {
+  background: var(--nx-surface);
+  border: 1px solid var(--nx-border);
+}
+
+.tk-by {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 6px;
+  font-size: 0.8rem;
+  color: var(--nx-text-muted);
+}
+
+.tk-by strong { color: var(--nx-text); font-weight: 600; }
+
+.tk-bubble p {
+  margin: 0;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.tk-waiting {
+  margin: 0;
+  text-align: center;
+  font-size: 0.85rem;
+  color: var(--nx-text-muted);
+}
+
+.tk-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 16px;
+  border-top: 1px solid var(--nx-border);
+}
+
+.tk-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 10px;
+}
+
+/* Status pills sitting inside a page title keep the body font. */
+.pt-head h1 .nx-pill {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 0.78rem;
+  letter-spacing: 0;
+  line-height: 1.4;
+  vertical-align: middle;
+}

@@ -1,317 +1,315 @@
-import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { Button, Card, DataTable, StatusPill } from '../../components/ui/Primitives';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { Button, PageHeader, StatusPill } from '../../components/ui/Primitives';
+import { Wordmark } from '../../components/brand/Wordmark';
 import { useAuth } from '../../context/AuthContext';
 import { supabase } from '../../lib/supabase';
-import { formatNaira } from '../../lib/formatters';
+import { formatDate, formatNaira } from '../../lib/formatters';
+
+const TABS = [
+  { key: 'all', label: 'All', test: () => true },
+  { key: 'due', label: 'Due', test: (i) => !['paid', 'overdue', 'cancelled'].includes(i.effective_status) },
+  { key: 'overdue', label: 'Overdue', test: (i) => i.effective_status === 'overdue' },
+  { key: 'paid', label: 'Paid', test: (i) => i.effective_status === 'paid' },
+];
+
+const emptyLine = () => ({ description: '', qty: '1', price: '' });
 
 export function AdminInvoicesPage() {
   const { user } = useAuth();
+  const [searchParams] = useSearchParams();
+  const presetProject = searchParams.get('project') || '';
+
   const [invoices, setInvoices] = useState([]);
   const [clients, setClients] = useState([]);
   const [projects, setProjects] = useState([]);
+  const [tab, setTab] = useState('all');
+  const [showArchived, setShowArchived] = useState(false);
+
   const [clientId, setClientId] = useState('');
   const [projectId, setProjectId] = useState('');
   const [dueDate, setDueDate] = useState('');
-  const [lineItem, setLineItem] = useState('');
-  const [qty, setQty] = useState('1');
-  const [price, setPrice] = useState('');
-  const [items, setItems] = useState([]);
+  const [lines, setLines] = useState([emptyLine()]);
+  const [creating, setCreating] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [statusMsg, setStatusMsg] = useState('');
+  const [prefilled, setPrefilled] = useState(false);
 
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     const [invRes, cliRes, prjRes] = await Promise.all([
       supabase
         .from('invoices_with_current_status')
-        .select(
-          'id, invoice_number, project_id, amount_due, is_archived, effective_status, profiles!invoices_client_id_fkey(full_name)'
-        )
+        .select('id, invoice_number, project_id, amount_due, amount_paid, due_date, is_archived, effective_status, created_at, profiles!invoices_client_id_fkey(full_name, company_name), projects(title)')
         .order('created_at', { ascending: false }),
-      supabase.from('profiles').select('id, full_name').eq('role', 'client'),
+      supabase.from('profiles').select('id, full_name, company_name').eq('role', 'client').order('full_name'),
       supabase.from('projects').select('id, title, client_id').eq('is_archived', false),
     ]);
-    setInvoices(invRes.data || []);
+    let invRows = invRes.data;
+    if (invRes.error) {
+      const retry = await supabase
+        .from('invoices_with_current_status')
+        .select('id, invoice_number, project_id, amount_due, is_archived, effective_status, profiles!invoices_client_id_fkey(full_name)')
+        .order('created_at', { ascending: false });
+      invRows = retry.data;
+    }
+    setInvoices(invRows || []);
     setClients(cliRes.data || []);
     setProjects(prjRes.data || []);
-  };
-
-  useEffect(() => {
-    void loadData();
   }, []);
 
-  const paidProjectIds = new Set(
-    invoices
-      .filter((inv) => inv.effective_status === 'paid' && inv.project_id)
-      .map((inv) => inv.project_id)
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
+
+  // Coming from a project's "Create invoice": fill client and project once.
+  if (!prefilled && presetProject && projects.length > 0) {
+    const proj = projects.find((p) => p.id === presetProject);
+    setPrefilled(true);
+    if (proj) {
+      setClientId(proj.client_id || '');
+      setProjectId(proj.id);
+    }
+  }
+
+  const paidProjectIds = useMemo(
+    () => new Set(invoices.filter((i) => i.effective_status === 'paid' && i.project_id).map((i) => i.project_id)),
+    [invoices]
+  );
+  const clientProjects = projects.filter(
+    (p) => (!clientId || p.client_id === clientId) && (!paidProjectIds.has(p.id) || p.id === presetProject)
   );
 
-  const unpaidProjects = projects.filter((p) => !paidProjectIds.has(p.id));
+  const parsedLines = lines
+    .map((l) => {
+      const qty = Math.max(1, Number(l.qty) || 1);
+      const price = Number(l.price) || 0;
+      return { description: l.description.trim(), qty, unit_price: price, line_total: qty * price };
+    })
+    .filter((l) => l.description && l.unit_price > 0);
+  const total = parsedLines.reduce((s, l) => s + l.line_total, 0);
 
-  const handleAddLine = () => {
-    if (!lineItem.trim() || !price || Number(price) <= 0) return;
-    const qtyNum = Math.max(1, Number(qty) || 1);
-    const priceNum = Number(price);
-    setItems((prev) => [
-      ...prev,
-      {
-        description: lineItem.trim(),
-        qty: qtyNum,
-        unit_price: priceNum,
-        line_total: qtyNum * priceNum,
-      },
-    ]);
-    setLineItem('');
-    setQty('1');
-    setPrice('');
-  };
+  const updateLine = (index, key, value) => setLines((prev) => prev.map((l, i) => (i === index ? { ...l, [key]: value } : l)));
+  const removeLine = (index) => setLines((prev) => (prev.length === 1 ? [emptyLine()] : prev.filter((_, i) => i !== index)));
 
-  const handleCreateInvoice = async (e) => {
+  const handleCreate = async (e) => {
     e.preventDefault();
     if (!user?.id || !clientId || !projectId || !dueDate) return;
     setErrorMsg('');
     setStatusMsg('');
-
-    const finalItems = [...items];
-    if (lineItem.trim() && Number(price) > 0) {
-      const qtyNum = Math.max(1, Number(qty) || 1);
-      const priceNum = Number(price);
-      finalItems.push({
-        description: lineItem.trim(),
-        qty: qtyNum,
-        unit_price: priceNum,
-        line_total: qtyNum * priceNum,
-      });
-    }
-
-    const totalAmount = finalItems.reduce((sum, item) => sum + Number(item.line_total), 0);
-    if (totalAmount <= 0) {
-      setErrorMsg('Add at least one line item with a positive price.');
+    if (total <= 0) {
+      setErrorMsg('Add at least one line with a description and a price.');
       return;
     }
-
+    setCreating(true);
     const { error } = await supabase.from('invoices').insert({
       client_id: clientId,
       project_id: projectId,
       issued_by: user.id,
-      amount_due: totalAmount,
+      amount_due: total,
       amount_paid: 0,
       due_date: dueDate,
-      line_items: finalItems,
+      line_items: parsedLines,
     });
-
+    setCreating(false);
     if (error) {
       setErrorMsg(error.message);
       return;
     }
-
-    setItems([]);
-    setLineItem('');
-    setQty('1');
-    setPrice('');
+    setLines([emptyLine()]);
     setDueDate('');
     setProjectId('');
-    setStatusMsg('Invoice created.');
+    setStatusMsg('Invoice created. The client can pay it from their portal.');
     await loadData();
   };
 
   const handleArchive = async (inv) => {
-    const nextArch = !inv.is_archived;
-    await supabase
-      .from('invoices')
-      .update({
-        is_archived: nextArch,
-        archived_at: nextArch ? new Date().toISOString() : null,
-      })
-      .eq('id', inv.id);
+    const next = !inv.is_archived;
+    await supabase.from('invoices').update({ is_archived: next, archived_at: next ? new Date().toISOString() : null }).eq('id', inv.id);
     await loadData();
   };
 
-  const clientProjects = clientId
-    ? unpaidProjects.filter((p) => p.client_id === clientId)
-    : unpaidProjects;
+  const visible = invoices.filter((i) => Boolean(i.is_archived) === showArchived);
+  const shown = visible.filter(TABS.find((t) => t.key === tab).test);
+  const clientRow = clients.find((c) => c.id === clientId);
+  const projectRow = projects.find((p) => p.id === projectId);
 
   return (
     <div className="nx-stack-lg">
-      <h1 style={{ margin: 0 }}>Invoices</h1>
-
-      <DataTable
-        columns={[
-          { key: 'num', label: 'Invoice', render: (i) => i.invoice_number },
-          { key: 'client', label: 'Client', render: (i) => i.profiles?.full_name || '—' },
-          { key: 'total', label: 'Total', render: (i) => formatNaira(i.amount_due) },
-          {
-            key: 'status',
-            label: 'Status',
-            render: (i) => <StatusPill status={i.effective_status} />,
-          },
-          {
-            key: 'actions',
-            label: '',
-            render: (i) => (
-              <Button size="sm" variant="secondary" onClick={() => handleArchive(i)}>
-                {i.is_archived ? 'Unarchive' : 'Archive'}
-              </Button>
-            ),
-          },
-        ]}
-        rows={invoices}
-        emptyTitle="No invoices yet"
+      <PageHeader
+        title="Invoices"
+        description="Bill milestones in Naira and track what is still owed."
+        actions={
+          <Button size="sm" variant="ghost" onClick={() => setShowArchived((v) => !v)}>
+            {showArchived ? 'Back to current' : 'Archived'}
+          </Button>
+        }
       />
 
-      <Card className="nx-stack-md" style={{ maxWidth: 680 }}>
-        <h2 className="nx-card-title">Create invoice</h2>
+      <div className="pt-tabs" role="group" aria-label="Filter invoices" style={{ alignSelf: 'flex-start' }}>
+        {TABS.map((t) => (
+          <button key={t.key} type="button" className={`pt-tab ${tab === t.key ? 'is-active' : ''}`} aria-pressed={tab === t.key} onClick={() => setTab(t.key)}>
+            {t.label}
+            <span className="pt-count">{visible.filter(t.test).length}</span>
+          </button>
+        ))}
+      </div>
 
-        {clients.length === 0 || projects.length === 0 ? (
-          <div className="nx-alert nx-alert-error">
-            You need at least one registered client and an active project before issuing an
-            invoice. Review incoming briefs in{' '}
-            <Link to="/admin/requests" style={{ fontWeight: 700, textDecoration: 'underline' }}>
-              Project Requests
-            </Link>{' '}
-            first.
-          </div>
-        ) : null}
+      {shown.length === 0 ? (
+        <div className="nx-empty">
+          <strong style={{ color: 'var(--nx-text)' }}>{showArchived ? 'No archived invoices' : 'No invoices here'}</strong>
+        </div>
+      ) : (
+        <div className="nx-table-wrap">
+          <table className="nx-table">
+            <thead>
+              <tr>
+                <th>Invoice</th>
+                <th>Client</th>
+                <th>Total</th>
+                <th>Due</th>
+                <th>Status</th>
+                <th aria-label="Actions" />
+              </tr>
+            </thead>
+            <tbody>
+              {shown.map((inv) => (
+                <tr key={inv.id}>
+                  <td>
+                    <strong className="nx-ref">{inv.invoice_number}</strong>
+                    {inv.projects?.title && (
+                      <div className="pt-list-meta">
+                        <Link to={`/admin/projects/${inv.project_id}`}>{inv.projects.title}</Link>
+                      </div>
+                    )}
+                  </td>
+                  <td>{inv.profiles?.company_name || inv.profiles?.full_name || '—'}</td>
+                  <td className="nx-money">{formatNaira(inv.amount_due)}</td>
+                  <td>{inv.due_date ? formatDate(inv.due_date) : '—'}</td>
+                  <td><StatusPill status={inv.effective_status} /></td>
+                  <td>
+                    <Button size="sm" variant="ghost" onClick={() => handleArchive(inv)}>
+                      {inv.is_archived ? 'Restore' : 'Archive'}
+                    </Button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
 
-        {errorMsg && <div className="nx-alert nx-alert-error">{errorMsg}</div>}
-        {statusMsg && <div className="nx-alert nx-alert-success">{statusMsg}</div>}
+      <div className="pt-split">
+        <form className="nx-card pt-main nx-stack-md" onSubmit={handleCreate} id="new-invoice">
+          <h2 className="nx-card-title" style={{ margin: 0 }}>Create invoice</h2>
 
-        <form onSubmit={handleCreateInvoice} className="nx-stack-md">
+          {(clients.length === 0 || projects.length === 0) && (
+            <div className="nx-alert nx-alert-error">
+              You need a client with an active project first. Approve one in <Link to="/admin/requests">Project requests</Link>.
+            </div>
+          )}
+
           <div className="nx-grid-2">
             <div className="nx-field">
-              <label className="nx-label" htmlFor="inv-client">
-                Client
-              </label>
+              <label className="nx-label" htmlFor="inv-client">Client</label>
               <select
                 id="inv-client"
                 className="nx-select"
                 value={clientId}
                 onChange={(e) => {
-                  const nextClientId = e.target.value;
-                  setClientId(nextClientId);
-                  const matchingProjects = unpaidProjects.filter(
-                    (p) => p.client_id === nextClientId
-                  );
-                  setProjectId(matchingProjects.length === 1 ? matchingProjects[0].id : '');
+                  const next = e.target.value;
+                  setClientId(next);
+                  const matches = projects.filter((p) => p.client_id === next && !paidProjectIds.has(p.id));
+                  setProjectId(matches.length === 1 ? matches[0].id : '');
                 }}
                 required
               >
-                <option value="">
-                  {clients.length === 0 ? 'No clients available' : 'Select client'}
-                </option>
+                <option value="">Select client</option>
                 {clients.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.full_name}
-                  </option>
+                  <option key={c.id} value={c.id}>{c.company_name ? `${c.full_name}, ${c.company_name}` : c.full_name}</option>
                 ))}
               </select>
             </div>
-
             <div className="nx-field">
-              <label className="nx-label" htmlFor="inv-project">
-                Project
-              </label>
-              <select
-                id="inv-project"
-                className="nx-select"
-                value={projectId}
-                onChange={(e) => setProjectId(e.target.value)}
-                required
-              >
-                <option value="">
-                  {clientProjects.length === 0
-                    ? 'No unpaid projects for client'
-                    : 'Select project'}
-                </option>
+              <label className="nx-label" htmlFor="inv-project">Project</label>
+              <select id="inv-project" className="nx-select" value={projectId} onChange={(e) => setProjectId(e.target.value)} required>
+                <option value="">{clientProjects.length === 0 ? 'No unpaid projects' : 'Select project'}</option>
                 {clientProjects.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.title}
-                  </option>
+                  <option key={p.id} value={p.id}>{p.title}</option>
                 ))}
               </select>
             </div>
           </div>
 
-          <div className="nx-field">
-            <label className="nx-label" htmlFor="inv-due">
-              Due date
-            </label>
-            <input
-              id="inv-due"
-              type="date"
-              className="nx-input"
-              value={dueDate}
-              onChange={(e) => setDueDate(e.target.value)}
-              required
-            />
+          <div className="nx-field" style={{ maxWidth: 240 }}>
+            <label className="nx-label" htmlFor="inv-due">Due date</label>
+            <input id="inv-due" type="date" className="nx-input" value={dueDate} onChange={(e) => setDueDate(e.target.value)} required />
           </div>
 
-          <div className="nx-grid-3">
-            <div className="nx-field">
-              <label className="nx-label" htmlFor="inv-item">
-                Line item
-              </label>
-              <input
-                id="inv-item"
-                type="text"
-                className="nx-input"
-                placeholder="e.g. Milestone 1 Deposit"
-                value={lineItem}
-                onChange={(e) => setLineItem(e.target.value)}
-              />
+          <div className="ad-lines">
+            <div className="ad-line ad-line-head" aria-hidden="true">
+              <span>Line item</span>
+              <span>Qty</span>
+              <span>Price (₦)</span>
+              <span />
             </div>
-            <div className="nx-field">
-              <label className="nx-label" htmlFor="inv-qty">
-                Qty
-              </label>
-              <input
-                id="inv-qty"
-                type="number"
-                min="1"
-                className="nx-input"
-                value={qty}
-                onChange={(e) => setQty(e.target.value)}
-              />
-            </div>
-            <div className="nx-field">
-              <label className="nx-label" htmlFor="inv-price">
-                Price (₦)
-              </label>
-              <input
-                id="inv-price"
-                type="number"
-                min="0"
-                step="0.01"
-                className="nx-input"
-                placeholder="450000"
-                value={price}
-                onChange={(e) => setPrice(e.target.value)}
-              />
+            {lines.map((l, i) => (
+              <div key={i} className="ad-line">
+                <input className="nx-input" aria-label={`Line ${i + 1} description`} placeholder="Milestone 1: design and setup" value={l.description} onChange={(e) => updateLine(i, 'description', e.target.value)} />
+                <input className="nx-input" aria-label={`Line ${i + 1} quantity`} type="number" min="1" value={l.qty} onChange={(e) => updateLine(i, 'qty', e.target.value)} />
+                <input className="nx-input" aria-label={`Line ${i + 1} price`} type="number" min="0" step="0.01" placeholder="0" value={l.price} onChange={(e) => updateLine(i, 'price', e.target.value)} />
+                <button type="button" className="ad-line-remove" aria-label={`Remove line ${i + 1}`} onClick={() => removeLine(i)}>
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
+                </button>
+              </div>
+            ))}
+            <div className="nx-row-between" style={{ flexWrap: 'wrap', gap: 10 }}>
+              <Button size="sm" variant="secondary" onClick={() => setLines((prev) => [...prev, emptyLine()])}>Add line</Button>
+              <span className="ad-total">Total <strong className="nx-money">{formatNaira(total)}</strong></span>
             </div>
           </div>
+
+          {errorMsg && <div className="nx-alert nx-alert-error">{errorMsg}</div>}
+          {statusMsg && <div className="nx-alert nx-alert-success">{statusMsg}</div>}
 
           <div>
-            <Button type="button" variant="secondary" size="sm" onClick={handleAddLine}>
-              + Add another line
-            </Button>
+            <Button type="submit" variant="accent" disabled={creating}>{creating ? 'Creating...' : 'Create invoice'}</Button>
           </div>
-
-          {items.length > 0 && (
-            <div className="nx-stack-sm">
-              {items.map((item, idx) => (
-                <div key={idx} className="nx-row-between nx-small">
-                  <span>
-                    {item.description} × {item.qty}
-                  </span>
-                  <strong>{formatNaira(item.line_total)}</strong>
-                </div>
-              ))}
-            </div>
-          )}
-
-          <Button type="submit">Create Invoice</Button>
         </form>
-      </Card>
+
+        <div className="pt-side pt-sticky">
+          <div className="ad-invoice" aria-label="Invoice preview">
+            <div className="nx-row-between" style={{ alignItems: 'flex-start' }}>
+              <Wordmark tone="dark" size={22} />
+              <div style={{ textAlign: 'right' }}>
+                <div className="ad-invoice-label">Invoice</div>
+                <div className="nx-small">{dueDate ? `Due ${formatDate(dueDate)}` : 'Due date not set'}</div>
+              </div>
+            </div>
+            <div>
+              <div className="ad-invoice-label">Billed to</div>
+              <strong>{clientRow ? clientRow.company_name || clientRow.full_name : 'Choose a client'}</strong>
+              <div className="nx-small">{projectRow?.title || 'Choose a project'}</div>
+            </div>
+            <div className="ad-invoice-lines">
+              {parsedLines.length === 0 ? (
+                <p className="nx-small" style={{ margin: 0 }}>Lines you add show here.</p>
+              ) : (
+                parsedLines.map((l, i) => (
+                  <div key={i} className="nx-row-between">
+                    <span>{l.description}{l.qty > 1 ? ` × ${l.qty}` : ''}</span>
+                    <span className="nx-money">{formatNaira(l.line_total)}</span>
+                  </div>
+                ))
+              )}
+            </div>
+            <div className="nx-row-between ad-invoice-total">
+              <span>Total</span>
+              <strong className="nx-money">{formatNaira(total)}</strong>
+            </div>
+            <p className="nx-small" style={{ margin: 0 }}>Clients pay from their portal.</p>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

@@ -62,7 +62,7 @@ function NavIcon({ label = '' }) {
       </svg>
     );
   }
-  if (key.includes('inquir') || key.includes('support') || key.includes('ticket')) {
+  if (key.includes('inbox') || key.includes('inquir') || key.includes('support') || key.includes('ticket')) {
     return (
       <svg {...props}>
         <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />

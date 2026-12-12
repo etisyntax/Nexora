@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Button, Card, PageHeader, StatusPill } from '../../components/ui/Primitives';
-import { ProjectChat } from '../../components/project/ProjectChat';
+import { ProjectSidePanel } from '../../components/project/ProjectSidePanel';
+import { FlagPanel } from '../../components/project/FlagPanel';
 import { HandoverCard } from '../../components/project/HandoverCard';
 import { HandoverForm } from '../../components/project/HandoverForm';
 import { useAuth } from '../../context/AuthContext';
 import { supabase } from '../../lib/supabase';
 import { formatDate } from '../../lib/formatters';
 import { describeUpdate } from '../../lib/deliverables';
+import { fetchFlags, flagReasonLabel, flagsAsNoteItems } from '../../lib/flags';
 
 const EVENT_TONES = { handover: 'review', changes: 'danger', completed: 'success' };
 
@@ -21,6 +23,8 @@ export function EmployeeProjectDetailPage() {
   const [progress, setProgress] = useState(0);
   const [savingProgress, setSavingProgress] = useState(false);
   const [showForm, setShowForm] = useState(false);
+  const [flags, setFlags] = useState([]);
+  const [flagging, setFlagging] = useState(false);
   const [feedback, setFeedback] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
 
@@ -37,6 +41,7 @@ export function EmployeeProjectDetailPage() {
 
     const proj = pRes.data;
     setUpdates(uRes.data || []);
+    fetchFlags({ projectId: id }).then(setFlags);
     if (!proj) return;
 
     setProject(proj);
@@ -135,6 +140,8 @@ export function EmployeeProjectDetailPage() {
             : `${clientFirst} approved the work`,
     }));
 
+  const openFlag = flags.find((f) => f.status === 'open');
+
   const clientDocs = files.filter((f) => f.category !== 'deliverable');
   const deliverables = files.filter((f) => f.category === 'deliverable');
 
@@ -155,7 +162,35 @@ export function EmployeeProjectDetailPage() {
         ]
           .filter(Boolean)
           .join(' · ')}
+        actions={
+          !isDone &&
+          !flagging && (
+            <Button variant="secondary" onClick={() => setFlagging(true)}>
+              Flag to admin
+            </Button>
+          )
+        }
       />
+
+      {flagging && (
+        <FlagPanel
+          projectId={project.id}
+          user={user}
+          onClose={() => setFlagging(false)}
+          onRaised={async () => {
+            setFlagging(false);
+            setFeedback('Flag sent. An admin will pick it up in Team notes.');
+            setFlags(await fetchFlags({ projectId: project.id }));
+          }}
+        />
+      )}
+
+      {openFlag && !flagging && (
+        <div className="fl-open" role="status">
+          <strong>Flagged: {flagReasonLabel(openFlag.reason)}</strong>
+          <span>Waiting for an admin. Replies show in Team notes.</span>
+        </div>
+      )}
 
       {!isDone && (
         <div className="pg-control">
@@ -268,12 +303,16 @@ export function EmployeeProjectDetailPage() {
         </div>
 
         <div className="pt-side pt-sticky">
-          <ProjectChat
-            projectId={project.id}
-            user={user}
-            myName={profile?.full_name || 'Developer'}
-            counterpart={{ name: clientName, role: client?.company_name ? `Client · ${client.company_name}` : 'Client' }}
-            events={chatEvents}
+          <ProjectSidePanel
+            openFlags={flags.filter((f) => f.status === 'open').length}
+            chat={{
+              projectId: project.id,
+              user,
+              myName: profile?.full_name || 'Developer',
+              counterpart: { name: clientName, role: client?.company_name ? `Client · ${client.company_name}` : 'Client' },
+              events: chatEvents,
+            }}
+            team={{ projectId: project.id, user, extraItems: flagsAsNoteItems(flags) }}
           />
         </div>
       </div>

@@ -1,74 +1,127 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Button, DataTable, StatusPill } from '../../components/ui/Primitives';
+import { Button, PageHeader, Progress, StatusPill } from '../../components/ui/Primitives';
 import { supabase } from '../../lib/supabase';
-import { formatDate, formatNaira } from '../../lib/formatters';
+import { formatDate } from '../../lib/formatters';
+
+const TABS = [
+  { key: 'active', label: 'Active', test: (p) => !p.is_archived && p.status !== 'completed' },
+  { key: 'completed', label: 'Completed', test: (p) => !p.is_archived && p.status === 'completed' },
+  { key: 'archived', label: 'Archived', test: (p) => p.is_archived },
+];
 
 export function AdminProjectsPage() {
   const [projects, setProjects] = useState([]);
+  const [tab, setTab] = useState('active');
+  const [developer, setDeveloper] = useState('');
+  const [loaded, setLoaded] = useState(false);
 
-  const loadProjects = async () => {
+  const loadProjects = useCallback(async () => {
     const { data } = await supabase
       .from('projects')
       .select(
-        'id, title, agreed_budget, deadline, status, is_archived, profiles!projects_client_id_fkey(full_name), employee:profiles!projects_assigned_employee_id_fkey(full_name)'
+        'id, title, agreed_budget, deadline, status, progress_percent, is_archived, assigned_employee_id, profiles!projects_client_id_fkey(full_name, company_name), employee:profiles!projects_assigned_employee_id_fkey(full_name)'
       )
       .order('created_at', { ascending: false });
     setProjects(data || []);
-  };
-
-  useEffect(() => {
-    void loadProjects();
+    setLoaded(true);
   }, []);
 
+  useEffect(() => {
+    loadProjects();
+  }, [loadProjects]);
+
   const handleArchive = async (project) => {
-    const nextArchived = !project.is_archived;
+    const next = !project.is_archived;
     await supabase
       .from('projects')
-      .update({
-        is_archived: nextArchived,
-        archived_at: nextArchived ? new Date().toISOString() : null,
-      })
+      .update({ is_archived: next, archived_at: next ? new Date().toISOString() : null })
       .eq('id', project.id);
     await loadProjects();
   };
 
+  const developers = Object.values(
+    projects.reduce((acc, p) => {
+      if (p.assigned_employee_id) acc[p.assigned_employee_id] = { id: p.assigned_employee_id, name: p.employee?.full_name || 'Developer' };
+      return acc;
+    }, {})
+  ).sort((a, b) => a.name.localeCompare(b.name));
+
+  const byDeveloper = projects.filter((p) =>
+    !developer ? true : developer === 'none' ? !p.assigned_employee_id : p.assigned_employee_id === developer
+  );
+  const current = TABS.find((t) => t.key === tab);
+  const shown = byDeveloper.filter(current.test);
+
   return (
     <div className="nx-stack-lg">
-      <h1 style={{ margin: 0 }}>Projects</h1>
+      <PageHeader title="All projects" description="Every build across clients and developers." />
 
-      <DataTable
-        columns={[
-          { key: 'title', label: 'Project', render: (p) => <strong>{p.title}</strong> },
-          { key: 'client', label: 'Client', render: (p) => p.profiles?.full_name || '—' },
-          { key: 'employee', label: 'Employee', render: (p) => p.employee?.full_name || 'Unassigned' },
-          {
-            key: 'budget',
-            label: 'Budget',
-            render: (p) => (p.agreed_budget != null ? formatNaira(p.agreed_budget) : '—'),
-          },
-          { key: 'deadline', label: 'Deadline', render: (p) => formatDate(p.deadline) },
-          { key: 'status', label: 'Status', render: (p) => <StatusPill status={p.status} /> },
-          {
-            key: 'actions',
-            label: '',
-            render: (p) => (
-              <div className="nx-row">
-                <Link to={`/admin/projects/${p.id}`}>
-                  <Button size="sm" variant="secondary">
-                    Open
-                  </Button>
-                </Link>
-                <Button size="sm" variant="ghost" onClick={() => handleArchive(p)}>
-                  {p.is_archived ? 'Unarchive' : 'Archive'}
-                </Button>
-              </div>
-            ),
-          },
-        ]}
-        rows={projects}
-        emptyTitle="No projects found"
-      />
+      <div className="ad-filters">
+        <div className="pt-tabs" role="group" aria-label="Filter by stage">
+          {TABS.map((t) => (
+            <button
+              key={t.key}
+              type="button"
+              className={`pt-tab ${tab === t.key ? 'is-active' : ''}`}
+              aria-pressed={tab === t.key}
+              onClick={() => setTab(t.key)}
+            >
+              {t.label}
+              <span className="pt-count">{byDeveloper.filter(t.test).length}</span>
+            </button>
+          ))}
+        </div>
+        <label className="ad-filter-select">
+          <span>Developer</span>
+          <select className="nx-select" value={developer} onChange={(e) => setDeveloper(e.target.value)}>
+            <option value="">Everyone</option>
+            {developers.map((d) => (
+              <option key={d.id} value={d.id}>{d.name}</option>
+            ))}
+            <option value="none">Unassigned</option>
+          </select>
+        </label>
+      </div>
+
+      {loaded && shown.length === 0 ? (
+        <div className="nx-empty">
+          <strong style={{ color: 'var(--nx-text)' }}>No {current.label.toLowerCase()} projects</strong>
+        </div>
+      ) : (
+        <div className="nx-table-wrap">
+          <table className="nx-table">
+            <thead>
+              <tr>
+                <th>Project</th>
+                <th>Client</th>
+                <th>Developer</th>
+                <th style={{ minWidth: 140 }}>Progress</th>
+                <th>Deadline</th>
+                <th>Status</th>
+                <th aria-label="Actions" />
+              </tr>
+            </thead>
+            <tbody>
+              {shown.map((p) => (
+                <tr key={p.id}>
+                  <td><Link to={`/admin/projects/${p.id}`} className="ad-link">{p.title}</Link></td>
+                  <td>{p.profiles?.company_name || p.profiles?.full_name || '—'}</td>
+                  <td>{p.employee?.full_name || <span className="nx-muted">Unassigned</span>}</td>
+                  <td><Progress value={p.progress_percent} /></td>
+                  <td>{p.deadline ? formatDate(p.deadline) : '—'}</td>
+                  <td><StatusPill status={p.status} /></td>
+                  <td>
+                    <Button size="sm" variant="ghost" onClick={() => handleArchive(p)}>
+                      {p.is_archived ? 'Restore' : 'Archive'}
+                    </Button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   );
 }

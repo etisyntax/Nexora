@@ -1,276 +1,421 @@
-import { useEffect, useState } from 'react';
-import { useParams } from 'react-router-dom';
-import { Button, Card, StatusPill } from '../../components/ui/Primitives';
+import { useCallback, useEffect, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { Button, Card, PageHeader, Progress, StatusPill } from '../../components/ui/Primitives';
+import { HandoverCard } from '../../components/project/HandoverCard';
+import { HandoverForm } from '../../components/project/HandoverForm';
+import { ProjectSidePanel } from '../../components/project/ProjectSidePanel';
+import { ProjectTimeline } from '../../components/project/ProjectTimeline';
 import { useAuth } from '../../context/AuthContext';
 import { supabase } from '../../lib/supabase';
 import { formatDate, formatNaira } from '../../lib/formatters';
-import {
-  encodeHandoverNote,
-  getHandoverLabels,
-  getServiceHandoverKind,
-  parseHandoverNote,
-} from '../../lib/deliverables';
+import { describeUpdate } from '../../lib/deliverables';
+import { fetchFlags, flagReasonLabel, flagsAsNoteItems, handleFlag } from '../../lib/flags';
+
+const STATUS_OPTIONS = [
+  { value: 'approved', label: 'Approved, not started' },
+  { value: 'in_progress', label: 'In progress' },
+  { value: 'under_review_by_client', label: 'Client reviewing' },
+  { value: 'completed', label: 'Completed' },
+];
+
+const EVENT_TONES = { handover: 'review', changes: 'danger', completed: 'success' };
+
+function daysLeft(deadline) {
+  if (!deadline) return '';
+  const days = Math.ceil((new Date(deadline) - new Date()) / 864e5);
+  if (days < 0) return `${Math.abs(days)} day${days === -1 ? '' : 's'} late`;
+  if (days === 0) return 'due today';
+  return `${days} day${days === 1 ? '' : 's'} left`;
+}
 
 export function AdminProjectDetailPage() {
   const { id } = useParams();
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
   const [project, setProject] = useState(null);
+  const [notFound, setNotFound] = useState(false);
+  const [client, setClient] = useState(null);
   const [updates, setUpdates] = useState([]);
   const [files, setFiles] = useState([]);
   const [invoices, setInvoices] = useState([]);
-  const [messages, setMessages] = useState([]);
+  const [employees, setEmployees] = useState([]);
+  const [flags, setFlags] = useState([]);
 
-  const [deliverableFile, setDeliverableFile] = useState(null);
-  const [handoverLink, setHandoverLink] = useState('');
-  const [handoverNote, setHandoverNote] = useState('');
-  const [delivering, setDelivering] = useState(false);
+  const [devId, setDevId] = useState('');
+  const [status, setStatus] = useState('');
+  const [deadline, setDeadline] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [showHandover, setShowHandover] = useState(false);
   const [feedback, setFeedback] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
 
-  const loadProject = async () => {
+  const loadProject = useCallback(async () => {
     if (!id) return;
-    const [pRes, uRes, fRes, iRes, mRes] = await Promise.all([
-      supabase.from('projects').select('*, services(title)').eq('id', id).maybeSingle(),
+    const [pRes, uRes, iRes, eRes, flagRows] = await Promise.all([
+      supabase
+        .from('projects')
+        .select('*, services(title), employee:profiles!projects_assigned_employee_id_fkey(full_name)')
+        .eq('id', id)
+        .maybeSingle(),
       supabase
         .from('project_updates')
-        .select('id, note, progress_percent, created_at, profiles(full_name)')
+        .select('id, note, new_status, progress_percent, created_at, author_id, profiles(full_name)')
         .eq('project_id', id)
         .order('created_at', { ascending: false }),
-      supabase.from('project_files').select('id, file_name, category').eq('project_id', id),
       supabase
         .from('invoices_with_current_status')
-        .select('id, invoice_number, amount_due, effective_status')
-        .eq('project_id', id),
-      supabase
-        .from('messages')
-        .select('id, body, profiles(full_name)')
+        .select('id, invoice_number, amount_due, amount_paid, due_date, effective_status')
         .eq('project_id', id)
-        .order('created_at', { ascending: true }),
+        .order('created_at', { ascending: false }),
+      supabase.from('profiles').select('id, full_name').eq('role', 'employee').eq('is_active', true).order('full_name'),
+      fetchFlags({ projectId: id }),
     ]);
-    setProject(pRes.data);
-    setUpdates(uRes.data || []);
-    setFiles(fRes.data || []);
-    setInvoices(iRes.data || []);
-    setMessages(mRes.data || []);
-  };
 
-  useEffect(() => {
-    void loadProject();
+    const proj = pRes.data;
+    if (!proj) {
+      setNotFound(true);
+      return;
+    }
+    setProject(proj);
+    setUpdates(uRes.data || []);
+    setInvoices(iRes.data || []);
+    setEmployees(eRes.data || []);
+    setFlags(flagRows);
+    setDevId(proj.assigned_employee_id || '');
+    setStatus(proj.status || '');
+    setDeadline(proj.deadline ? String(proj.deadline).slice(0, 10) : '');
+
+    let fileQuery = supabase
+      .from('project_files')
+      .select('id, file_name, storage_path, category, created_at, uploaded_by')
+      .order('created_at', { ascending: false });
+    fileQuery = proj.request_id ? fileQuery.or(`project_id.eq.${id},request_id.eq.${proj.request_id}`) : fileQuery.eq('project_id', id);
+
+    const [{ data: fileRows }, { data: clientRow }] = await Promise.all([
+      fileQuery,
+      proj.client_id
+        ? supabase.from('profiles').select('id, full_name, company_name, email').eq('id', proj.client_id).maybeSingle()
+        : Promise.resolve({ data: null }),
+    ]);
+    setFiles(fileRows || []);
+    setClient(clientRow || null);
   }, [id]);
 
-  if (!project) return <p className="nx-muted">Loading project...</p>;
+  useEffect(() => {
+    loadProject();
+  }, [loadProject]);
 
-  const serviceTitle = project.services?.title || '';
-  const handoverKind = getServiceHandoverKind(serviceTitle);
-  const labels = getHandoverLabels(handoverKind);
+  const openFile = async (path) => {
+    setErrorMsg('');
+    const { data, error } = await supabase.storage.from('project-files').createSignedUrl(path, 600);
+    if (error || !data?.signedUrl) {
+      setErrorMsg(error?.message || 'Could not open that file.');
+      return;
+    }
+    window.open(data.signedUrl, '_blank', 'noopener,noreferrer');
+  };
 
-  const handleDeliverWork = async (e) => {
-    e.preventDefault();
-    if (!id || (!deliverableFile && !handoverLink.trim() && !handoverNote.trim())) return;
-    setDelivering(true);
+  const handleSave = async () => {
+    if (!project || !user?.id) return;
+    setSaving(true);
     setErrorMsg('');
     setFeedback('');
 
-    if (deliverableFile) {
-      const uploaderId = user?.id || project?.client_id;
-      const storagePath = `${uploaderId}/deliverables/${id}/${Date.now()}-${deliverableFile.name}`;
-      const { error: upErr } = await supabase.storage
-        .from('project-files')
-        .upload(storagePath, deliverableFile);
+    const changes = {
+      assigned_employee_id: devId || null,
+      deadline: deadline || null,
+      status,
+    };
+    if (status === 'completed') changes.progress_percent = 100;
 
-      if (upErr) {
-        setDelivering(false);
-        setErrorMsg(upErr.message);
-        return;
-      }
-
-      const { error: dbErr } = await supabase.from('project_files').insert({
-        project_id: id,
-        uploaded_by: user?.id || null,
-        file_name: deliverableFile.name,
-        file_size: deliverableFile.size,
-        mime_type: deliverableFile.type || 'application/octet-stream',
-        storage_path: storagePath,
-        category: 'deliverable',
-      });
-
-      if (dbErr) {
-        setDelivering(false);
-        setErrorMsg(dbErr.message);
-        return;
-      }
+    const { error } = await supabase.from('projects').update(changes).eq('id', project.id);
+    if (error) {
+      setSaving(false);
+      setErrorMsg(error.message);
+      return;
     }
 
-    await supabase.from('project_updates').insert({
-      project_id: id,
-      author_id: user?.id || null,
-      previous_status: project.status,
-      new_status: project.status,
-      progress_percent: project.progress_percent || 0,
-      note: encodeHandoverNote({
-        kind: handoverKind,
-        serviceTitle,
-        link: handoverLink,
-        note: handoverNote,
-        fileName: deliverableFile?.name || '',
-      }),
-    });
+    if (status !== project.status) {
+      const label = STATUS_OPTIONS.find((o) => o.value === status)?.label || status;
+      await supabase.from('project_updates').insert({
+        project_id: project.id,
+        author_id: user.id,
+        previous_status: project.status,
+        new_status: status,
+        progress_percent: changes.progress_percent ?? project.progress_percent ?? 0,
+        note: `Admin set status: ${label}`,
+      });
+    }
 
-    setDelivering(false);
-    setDeliverableFile(null);
-    setHandoverLink('');
-    setHandoverNote('');
-    setFeedback('Deliverable and handover details shared with the client.');
+    setSaving(false);
+    setFeedback('Saved.');
     await loadProject();
   };
 
-  const deliverableFiles = files.filter((f) => f.category === 'deliverable');
+  const handleArchive = async () => {
+    const next = !project.is_archived;
+    const { error } = await supabase
+      .from('projects')
+      .update({ is_archived: next, archived_at: next ? new Date().toISOString() : null })
+      .eq('id', project.id);
+    if (error) {
+      setErrorMsg(error.message);
+      return;
+    }
+    setFeedback(next ? 'Project archived.' : 'Project restored.');
+    await loadProject();
+  };
+
+  const markFlagHandled = async (flagId) => {
+    const { error } = await handleFlag(flagId, user.id);
+    if (error) {
+      setErrorMsg(error.message);
+      return;
+    }
+    setFlags(await fetchFlags({ projectId: id }));
+  };
+
+  if (notFound) {
+    return (
+      <div className="nx-empty">
+        <strong style={{ color: 'var(--nx-text)' }}>Project not found</strong>
+        <Link to="/admin/projects">Back to all projects</Link>
+      </div>
+    );
+  }
+  if (!project) return <p className="nx-muted">Loading project...</p>;
+
+  const events = updates.map((u) => ({
+    ...describeUpdate(u),
+    id: u.id,
+    at: u.created_at,
+    author: u.profiles?.full_name || '',
+  }));
+  const latestHandover = events.find((ev) => ev.type === 'handover');
+  const isDone = project.status === 'completed';
+  const developerName = project.employee?.full_name || '';
+  const clientName = client?.full_name || 'Client';
+
+  const billable = invoices.filter((i) => i.effective_status !== 'cancelled');
+  const invoiced = billable.reduce((s, i) => s + Number(i.amount_due || 0), 0);
+  const collected = billable.reduce((s, i) => s + Number(i.amount_paid || 0), 0);
+  const agreed = Number(project.agreed_budget || 0);
+  const leftToBill = Math.max(agreed - invoiced, 0);
+
+  const deliverables = files.filter((f) => f.category === 'deliverable');
+  const otherFiles = files.filter((f) => f.category !== 'deliverable');
+  const openFlags = flags.filter((f) => f.status === 'open');
+  const dirty =
+    (devId || '') !== (project.assigned_employee_id || '') ||
+    status !== project.status ||
+    (deadline || '') !== (project.deadline ? String(project.deadline).slice(0, 10) : '');
+
+  const chatEvents = events
+    .filter((ev) => EVENT_TONES[ev.type])
+    .map((ev) => ({
+      id: ev.id,
+      at: ev.at,
+      tone: EVENT_TONES[ev.type],
+      label:
+        ev.type === 'handover'
+          ? `${(ev.author || developerName || 'Developer').split(' ')[0]} sent the handover`
+          : ev.type === 'changes'
+            ? `${clientName.split(' ')[0]} requested changes`
+            : `${clientName.split(' ')[0]} approved the work`,
+    }));
 
   return (
     <div className="nx-stack-lg">
-      <div className="nx-row-between">
-        <div>
-          <h1 style={{ margin: 0 }}>{project.title}</h1>
-          {serviceTitle && <div className="nx-small">Service: {serviceTitle}</div>}
-        </div>
-        <StatusPill status={project.status} />
-      </div>
+      <PageHeader
+        crumb={<><Link to="/admin/projects">All projects</Link> / {project.title}</>}
+        title={
+          <span style={{ display: 'inline-flex', flexWrap: 'wrap', alignItems: 'center', gap: 12 }}>
+            {project.title}
+            <StatusPill status={project.status} />
+            {project.is_archived && <StatusPill status="neutral" label="Archived" />}
+          </span>
+        }
+        description={[
+          client ? `${clientName}${client.company_name ? `, ${client.company_name}` : ''}` : null,
+          project.services?.title,
+          project.deadline ? `Due ${formatDate(project.deadline)}${isDone ? '' : `, ${daysLeft(project.deadline)}`}` : null,
+        ]
+          .filter(Boolean)
+          .join(' · ')}
+        actions={
+          <>
+            <Button variant="secondary" onClick={handleArchive}>{project.is_archived ? 'Restore' : 'Archive'}</Button>
+            <Link className="nx-btn nx-btn-accent" to={`/admin/invoices?project=${project.id}`}>Create invoice</Link>
+          </>
+        }
+      />
 
       {errorMsg && <div className="nx-alert nx-alert-error">{errorMsg}</div>}
       {feedback && <div className="nx-alert nx-alert-success">{feedback}</div>}
 
-      <Card className="nx-stack-md">
-        <h2 className="nx-card-title">Deliverables &amp; handover</h2>
-        <form onSubmit={handleDeliverWork} className="nx-stack-md">
-          <div className="nx-grid-2">
-            <div className="nx-field">
-              <label className="nx-label" htmlFor="admin-deliv-link">
-                {labels.linkLabel}
-              </label>
-              <input
-                id="admin-deliv-link"
-                type="text"
-                className="nx-input"
-                placeholder={labels.linkPlaceholder}
-                value={handoverLink}
-                onChange={(e) => setHandoverLink(e.target.value)}
-              />
-            </div>
+      {openFlags.map((f) => (
+        <div key={f.id} className="fl-open" role="status">
+          <strong>{developerName ? `${developerName.split(' ')[0]} flagged` : 'Flagged'}: {flagReasonLabel(f.reason)}</strong>
+          {f.details && <span style={{ flex: '1 1 240px' }}>"{f.details}"</span>}
+          <Button size="sm" variant="secondary" onClick={() => markFlagHandled(f.id)}>Mark handled</Button>
+        </div>
+      ))}
 
-            <div className="nx-field">
-              <label className="nx-label" htmlFor="admin-deliv-file">
-                {labels.fileLabel}
-              </label>
-              <input
-                id="admin-deliv-file"
-                type="file"
-                onChange={(e) => setDeliverableFile(e.target.files?.[0] || null)}
-              />
-            </div>
-          </div>
-
-          <div className="nx-field">
-            <label className="nx-label" htmlFor="admin-deliv-note">
-              {labels.noteLabel}
-            </label>
-            <input
-              id="admin-deliv-note"
-              type="text"
-              className="nx-input"
-              placeholder={labels.notePlaceholder}
-              value={handoverNote}
-              onChange={(e) => setHandoverNote(e.target.value)}
-            />
-          </div>
-
-          <Button type="submit" disabled={delivering}>
-            {delivering ? 'Sending...' : labels.submitLabel}
-          </Button>
-        </form>
-
-        {deliverableFiles.length > 0 && (
-          <div className="nx-stack-sm" style={{ paddingTop: 8 }}>
-            <div className="nx-small" style={{ fontWeight: 700 }}>
-              Delivered files
-            </div>
-            {deliverableFiles.map((f) => (
-              <div key={f.id} className="nx-small">
-                • {f.file_name}
-              </div>
-            ))}
-          </div>
-        )}
-      </Card>
-
-      <div className="nx-grid-2">
-        <Card className="nx-stack-md">
-          <h2 className="nx-card-title">Updates</h2>
-          {updates.length === 0 ? (
-            <p className="nx-muted">No updates yet.</p>
-          ) : (
-            updates.map((u) => {
-              const parsed = parseHandoverNote(u.note);
-              const summary = parsed
-                ? [
-                    parsed.note,
-                    parsed.link ? `Link: ${parsed.link}` : '',
-                    parsed.fileName ? `File: ${parsed.fileName}` : '',
-                  ]
-                    .filter(Boolean)
-                    .join(' • ') || 'Handover submitted'
-                : u.note;
-
-              return (
-                <div key={u.id}>
-                  <strong>{summary}</strong>
-                  <div className="nx-small">
-                    {u.profiles?.full_name || 'Staff'} • {u.progress_percent}% •{' '}
-                    {formatDate(u.created_at)}
-                  </div>
-                </div>
-              );
-            })
-          )}
-        </Card>
-
-        <Card className="nx-stack-md">
-          <h2 className="nx-card-title">Files</h2>
-          {files.length === 0 ? (
-            <p className="nx-muted">No files uploaded.</p>
-          ) : (
-            files.map((f) => <div key={f.id}>{f.file_name}</div>)
-          )}
-        </Card>
+      <div className="ad-money">
+        <div className="ad-money-progress">
+          <span>Progress</span>
+          <Progress value={project.progress_percent} />
+        </div>
+        <div><span>Agreed</span><strong className="nx-money">{agreed ? formatNaira(agreed) : '—'}</strong></div>
+        <div><span>Invoiced</span><strong className="nx-money">{formatNaira(invoiced)}</strong></div>
+        <div><span>Collected</span><strong className="nx-money">{formatNaira(collected)}</strong></div>
+        <div><span>Left to bill</span><strong className="nx-money">{agreed ? formatNaira(leftToBill) : '—'}</strong></div>
       </div>
 
-      <div className="nx-grid-2">
-        <Card className="nx-stack-md">
-          <h2 className="nx-card-title">Linked invoices</h2>
-          {invoices.length === 0 ? (
-            <p className="nx-muted">No linked invoices.</p>
+      <div className="pt-split">
+        <div className="pt-main nx-stack-md">
+          {latestHandover ? (
+            <HandoverCard
+              handover={latestHandover.handover}
+              createdAt={latestHandover.at}
+              senderName={latestHandover.author || developerName || 'the developer'}
+              files={deliverables}
+              onOpenFile={openFile}
+              isDone={isDone}
+            />
           ) : (
-            invoices.map((inv) => (
-              <div key={inv.id} className="nx-row-between">
-                <span>{inv.invoice_number}</span>
-                <span>{formatNaira(inv.amount_due)}</span>
-                <StatusPill status={inv.effective_status} />
-              </div>
-            ))
+            <Card className="nx-stack-sm">
+              <h2 className="nx-card-title" style={{ margin: 0 }}>Handover</h2>
+              <p className="nx-small" style={{ margin: 0 }}>
+                Not sent yet. It shows here once {developerName ? developerName.split(' ')[0] : 'the developer'} sends it.
+              </p>
+            </Card>
           )}
-        </Card>
 
-        <Card className="nx-stack-md">
-          <h2 className="nx-card-title">Messages</h2>
-          {messages.length === 0 ? (
-            <p className="nx-muted">No messages yet.</p>
-          ) : (
-            messages.map((m) => (
-              <div key={m.id}>
-                <strong>{m.profiles?.full_name || 'Member'}:</strong> {m.body}
+          {!isDone && (
+            showHandover ? (
+              <Card className="pt-card-dark nx-stack-md">
+                <div className="nx-row-between">
+                  <h2 className="nx-card-title" style={{ margin: 0 }}>Send handover as admin</h2>
+                  <button type="button" className="pt-close" aria-label="Close" onClick={() => setShowHandover(false)}>
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
+                  </button>
+                </div>
+                <HandoverForm
+                  project={project}
+                  user={user}
+                  onSent={async () => {
+                    setShowHandover(false);
+                    setFeedback('Handover sent to the client.');
+                    await loadProject();
+                  }}
+                />
+              </Card>
+            ) : (
+              <div>
+                <Button size="sm" variant="ghost" onClick={() => setShowHandover(true)}>Send a handover yourself</Button>
               </div>
-            ))
+            )
           )}
-        </Card>
+
+          <Card className="nx-stack-sm">
+            <h2 className="nx-card-title" style={{ margin: 0 }}>Timeline</h2>
+            <ProjectTimeline events={events} emptyText="No updates yet." />
+          </Card>
+
+          <Card className="nx-stack-sm">
+            <div className="pt-card-head">
+              <h2 className="nx-card-title" style={{ margin: 0 }}>Invoices</h2>
+              <Link to={`/admin/invoices?project=${project.id}`}>New invoice</Link>
+            </div>
+            {invoices.length === 0 ? (
+              <p className="nx-small" style={{ margin: 0 }}>Nothing billed yet.</p>
+            ) : (
+              <div className="pt-list">
+                {invoices.map((inv) => (
+                  <div key={inv.id} className="pt-list-item">
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div className="pt-list-title nx-ref">{inv.invoice_number}</div>
+                      <div className="pt-list-meta">
+                        <span className="nx-money">{formatNaira(inv.amount_due)}</span>
+                        {inv.due_date ? ` · Due ${formatDate(inv.due_date)}` : ''}
+                      </div>
+                    </div>
+                    <StatusPill status={inv.effective_status} />
+                  </div>
+                ))}
+              </div>
+            )}
+          </Card>
+
+          <Card className="nx-stack-sm">
+            <h2 className="nx-card-title" style={{ margin: 0 }}>Files</h2>
+            {otherFiles.length === 0 ? (
+              <p className="nx-small" style={{ margin: 0 }}>No client files.</p>
+            ) : (
+              <div className="pt-list">
+                {otherFiles.map((f) => (
+                  <div key={f.id} className="pt-list-item">
+                    <span className="pt-file-badge" aria-hidden="true">{(f.file_name.split('.').pop() || 'file').slice(0, 4).toUpperCase()}</span>
+                    <span style={{ flex: 1, minWidth: 0 }}>
+                      <span className="pt-list-title" style={{ display: 'block', wordBreak: 'break-all', fontSize: '0.88rem' }}>{f.file_name}</span>
+                      <span className="pt-list-meta">{f.category === 'request_brief' ? 'Request brief' : formatDate(f.created_at)}</span>
+                    </span>
+                    <Button size="sm" variant="ghost" onClick={() => openFile(f.storage_path)}>Open</Button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </Card>
+        </div>
+
+        <div className="pt-side nx-stack-md">
+          <Card className="nx-stack-md">
+            <h2 className="nx-card-title" style={{ margin: 0 }}>Manage</h2>
+            <div className="nx-field">
+              <label className="nx-label" htmlFor="adm-dev">Developer</label>
+              <select id="adm-dev" className="nx-select" value={devId} onChange={(e) => setDevId(e.target.value)}>
+                <option value="">Unassigned</option>
+                {employees.map((emp) => (
+                  <option key={emp.id} value={emp.id}>{emp.full_name}</option>
+                ))}
+              </select>
+            </div>
+            <div className="nx-field">
+              <label className="nx-label" htmlFor="adm-status">Status</label>
+              <select id="adm-status" className="nx-select" value={status} onChange={(e) => setStatus(e.target.value)}>
+                {!STATUS_OPTIONS.some((o) => o.value === status) && <option value={status}>{status.replace(/_/g, ' ')}</option>}
+                {STATUS_OPTIONS.map((o) => (
+                  <option key={o.value} value={o.value}>{o.label}</option>
+                ))}
+              </select>
+              <span className="nx-small">Usually moves by itself. Change it only to fix something.</span>
+            </div>
+            <div className="nx-field">
+              <label className="nx-label" htmlFor="adm-deadline">Deadline</label>
+              <input id="adm-deadline" type="date" className="nx-input" value={deadline} onChange={(e) => setDeadline(e.target.value)} />
+            </div>
+            <Button disabled={!dirty || saving} onClick={handleSave}>{saving ? 'Saving...' : 'Save changes'}</Button>
+          </Card>
+
+          <div className="pt-sticky">
+            <ProjectSidePanel
+              chatLabel="Client chat"
+              openFlags={openFlags.length}
+              defaultTab={openFlags.length > 0 ? 'team' : 'chat'}
+              chat={{
+                projectId: project.id,
+                user,
+                myName: profile?.full_name || 'Admin',
+                readOnly: true,
+                rightSideId: project.assigned_employee_id,
+                title: `${clientName} and ${developerName || 'developer'}`,
+                counterpart: { name: clientName, role: 'View only' },
+                events: chatEvents,
+              }}
+              team={{ projectId: project.id, user, extraItems: flagsAsNoteItems(flags) }}
+            />
+          </div>
+        </div>
       </div>
     </div>
   );
