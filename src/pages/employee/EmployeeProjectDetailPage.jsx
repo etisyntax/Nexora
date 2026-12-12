@@ -1,201 +1,142 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { Button, Card, FileDrop, PageHeader, Progress, StatusPill } from '../../components/ui/Primitives';
+import { Button, Card, PageHeader, StatusPill } from '../../components/ui/Primitives';
+import { ProjectChat } from '../../components/project/ProjectChat';
+import { HandoverCard } from '../../components/project/HandoverCard';
+import { HandoverForm } from '../../components/project/HandoverForm';
 import { useAuth } from '../../context/AuthContext';
 import { supabase } from '../../lib/supabase';
 import { formatDate } from '../../lib/formatters';
-import {
-  encodeHandoverNote,
-  getHandoverLabels,
-  getServiceHandoverKind,
-} from '../../lib/deliverables';
+import { describeUpdate } from '../../lib/deliverables';
+
+const EVENT_TONES = { handover: 'review', changes: 'danger', completed: 'success' };
 
 export function EmployeeProjectDetailPage() {
   const { id } = useParams();
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
   const [project, setProject] = useState(null);
-  const [status, setStatus] = useState('in_progress');
-  const [progress, setProgress] = useState(0);
-  const [note, setNote] = useState('');
-  const [deliverableFile, setDeliverableFile] = useState(null);
-  const [handoverLink, setHandoverLink] = useState('');
-  const [handoverNote, setHandoverNote] = useState('');
-  const [delivering, setDelivering] = useState(false);
+  const [client, setClient] = useState(null);
+  const [updates, setUpdates] = useState([]);
   const [files, setFiles] = useState([]);
-  const [messages, setMessages] = useState([]);
-  const [replyText, setReplyText] = useState('');
+  const [progress, setProgress] = useState(0);
+  const [savingProgress, setSavingProgress] = useState(false);
+  const [showForm, setShowForm] = useState(false);
   const [feedback, setFeedback] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
 
-  const loadProject = async () => {
+  const loadProject = useCallback(async () => {
     if (!id) return;
-    const [pRes, mRes] = await Promise.all([
+    const [pRes, uRes] = await Promise.all([
       supabase.from('projects').select('*, services(title)').eq('id', id).maybeSingle(),
       supabase
-        .from('messages')
-        .select('id, body, sender_id, created_at, profiles(full_name)')
+        .from('project_updates')
+        .select('id, new_status, progress_percent, note, created_at, author_id')
         .eq('project_id', id)
-        .order('created_at', { ascending: true }),
+        .order('created_at', { ascending: false }),
     ]);
 
     const proj = pRes.data;
-    if (proj) {
-      setProject(proj);
-      setStatus(proj.status);
-      setProgress(proj.progress_percent);
+    setUpdates(uRes.data || []);
+    if (!proj) return;
 
-      let fileQuery = supabase
-        .from('project_files')
-        .select('id, file_name, storage_path, category, created_at')
-        .order('created_at', { ascending: false });
+    setProject(proj);
+    setProgress(proj.progress_percent || 0);
 
-      if (proj.request_id) {
-        fileQuery = fileQuery.or(`project_id.eq.${id},request_id.eq.${proj.request_id}`);
-      } else {
-        fileQuery = fileQuery.eq('project_id', id);
-      }
+    let fileQuery = supabase
+      .from('project_files')
+      .select('id, file_name, storage_path, category, created_at')
+      .order('created_at', { ascending: false });
+    fileQuery = proj.request_id
+      ? fileQuery.or(`project_id.eq.${id},request_id.eq.${proj.request_id}`)
+      : fileQuery.eq('project_id', id);
 
-      const { data: fileRows } = await fileQuery;
-      setFiles(fileRows || []);
-    }
-
-    setMessages(mRes.data || []);
-  };
+    const [{ data: fileRows }, { data: clientRow }] = await Promise.all([
+      fileQuery,
+      proj.client_id
+        ? supabase.from('profiles').select('id, full_name, company_name').eq('id', proj.client_id).maybeSingle()
+        : Promise.resolve({ data: null }),
+    ]);
+    setFiles(fileRows || []);
+    setClient(clientRow || null);
+  }, [id]);
 
   useEffect(() => {
     void loadProject();
-  }, [id]);
-
-  if (!project) return <p className="nx-muted">Loading project...</p>;
-
-  const serviceTitle = project.services?.title || '';
-  const handoverKind = getServiceHandoverKind(serviceTitle);
-  const labels = getHandoverLabels(handoverKind);
+  }, [loadProject]);
 
   const handleOpenFile = async (storagePath) => {
     setErrorMsg('');
-    const { data, error } = await supabase.storage
-      .from('project-files')
-      .createSignedUrl(storagePath, 3600);
-
+    const { data, error } = await supabase.storage.from('project-files').createSignedUrl(storagePath, 3600);
     if (error || !data?.signedUrl) {
-      setErrorMsg(error?.message || 'Unable to generate download link for this file.');
+      setErrorMsg(error?.message || 'Could not open that file.');
       return;
     }
-
     window.open(data.signedUrl, '_blank', 'noopener,noreferrer');
   };
 
-  const handlePostUpdate = async (e) => {
-    e.preventDefault();
-    if (!user?.id || !id) return;
-    setFeedback('');
+  // Progress is one number the client and admin see at a glance. No status picking:
+  // handover, change requests and approval move the status on their own.
+  const handleSaveProgress = async () => {
+    if (!user?.id || !project) return;
+    const value = Number(progress);
+    setSavingProgress(true);
     setErrorMsg('');
+    setFeedback('');
 
+    const nextStatus = project.status === 'approved' && value > 0 ? 'in_progress' : project.status;
     const { error: updErr } = await supabase
       .from('projects')
-      .update({ status, progress_percent: Number(progress) })
-      .eq('id', id);
-
+      .update({ progress_percent: value, status: nextStatus })
+      .eq('id', project.id);
     if (updErr) {
+      setSavingProgress(false);
       setErrorMsg(updErr.message);
       return;
     }
 
-    const { error: logErr } = await supabase.from('project_updates').insert({
-      project_id: id,
-      author_id: user.id,
-      previous_status: project?.status || null,
-      new_status: status,
-      progress_percent: Number(progress),
-      note: note.trim() || 'Progress update posted',
-    });
-
-    if (logErr) {
-      setErrorMsg(logErr.message);
-      return;
-    }
-
-    setNote('');
-    setFeedback('Update posted.');
-    await loadProject();
-  };
-
-  const handleUploadDeliverable = async (e) => {
-    e.preventDefault();
-    if (!user?.id || !id || (!deliverableFile && !handoverLink.trim() && !handoverNote.trim())) {
-      return;
-    }
-    setDelivering(true);
-    setFeedback('');
-    setErrorMsg('');
-
-    if (deliverableFile) {
-      const storagePath = `${user.id}/projects/${id}/deliverables/${Date.now()}-${deliverableFile.name}`;
-      const { error: upErr } = await supabase.storage
-        .from('project-files')
-        .upload(storagePath, deliverableFile);
-
-      if (upErr) {
-        setDelivering(false);
-        setErrorMsg(upErr.message);
-        return;
-      }
-
-      const { error: dbErr } = await supabase.from('project_files').insert({
-        project_id: id,
-        uploaded_by: user.id,
-        file_name: deliverableFile.name,
-        file_size: deliverableFile.size,
-        mime_type: deliverableFile.type || 'application/octet-stream',
-        storage_path: storagePath,
-        category: 'deliverable',
-      });
-
-      if (dbErr) {
-        setDelivering(false);
-        setErrorMsg(dbErr.message);
-        return;
-      }
-    }
-
     await supabase.from('project_updates').insert({
-      project_id: id,
+      project_id: project.id,
       author_id: user.id,
       previous_status: project.status,
-      new_status: project.status,
-      progress_percent: project.progress_percent || 0,
-      note: encodeHandoverNote({
-        kind: handoverKind,
-        serviceTitle,
-        link: handoverLink,
-        note: handoverNote,
-        fileName: deliverableFile?.name || '',
-      }),
+      new_status: nextStatus,
+      progress_percent: value,
+      note: 'Progress updated',
     });
 
-    setDelivering(false);
-    setDeliverableFile(null);
-    setHandoverLink('');
-    setHandoverNote('');
-    setFeedback('Handover sent to the client.');
+    setSavingProgress(false);
+    setFeedback(`Progress saved at ${value}%.`);
     await loadProject();
   };
 
-  const handleSendMessage = async (e) => {
-    e.preventDefault();
-    if (!user?.id || !id || !replyText.trim()) return;
-    await supabase.from('messages').insert({
-      project_id: id,
-      sender_id: user.id,
-      body: replyText.trim(),
-    });
-    setReplyText('');
-    await loadProject();
-  };
+  if (!project) return <p className="nx-muted">Loading project...</p>;
 
-  const deliverables = files.filter((f) => f.category === 'deliverable');
+  const events = updates.map((u) => ({ ...describeUpdate(u), id: u.id, at: u.created_at }));
+  const latestHandover = events.find((ev) => ev.type === 'handover');
+  const latestChanges = events.find((ev) => ev.type === 'changes');
+  const changesOpen =
+    latestChanges && (!latestHandover || new Date(latestChanges.at) > new Date(latestHandover.at));
+  const waitingOnClient = project.status === 'under_review_by_client' && !changesOpen;
+  const isDone = project.status === 'completed';
+  const clientName = client?.full_name || 'Client';
+  const clientFirst = clientName.split(' ')[0];
+  const progressDirty = Number(progress) !== Number(project.progress_percent || 0);
+
+  const chatEvents = events
+    .filter((ev) => EVENT_TONES[ev.type])
+    .map((ev) => ({
+      id: ev.id,
+      at: ev.at,
+      tone: EVENT_TONES[ev.type],
+      label:
+        ev.type === 'handover'
+          ? 'You sent the handover'
+          : ev.type === 'changes'
+            ? `${clientFirst} requested changes`
+            : `${clientFirst} approved the work`,
+    }));
+
   const clientDocs = files.filter((f) => f.category !== 'deliverable');
+  const deliverables = files.filter((f) => f.category === 'deliverable');
 
   return (
     <div className="nx-stack-lg">
@@ -207,136 +148,103 @@ export function EmployeeProjectDetailPage() {
             <StatusPill status={project.status} />
           </span>
         }
-        description={[serviceTitle, project.deadline ? `Due ${formatDate(project.deadline)}` : null].filter(Boolean).join(' · ')}
+        description={[
+          `Client: ${clientName}${client?.company_name ? `, ${client.company_name}` : ''}`,
+          project.services?.title,
+          project.deadline ? `Due ${formatDate(project.deadline)}` : null,
+        ]
+          .filter(Boolean)
+          .join(' · ')}
       />
 
-      <div style={{ maxWidth: 420 }}>
-        <Progress value={project.progress_percent} />
-      </div>
+      {!isDone && (
+        <div className="pg-control">
+          <label htmlFor="emp-progress">Progress</label>
+          <input
+            id="emp-progress"
+            type="range"
+            min="0"
+            max="100"
+            step="5"
+            value={progress}
+            onChange={(e) => setProgress(e.target.value)}
+          />
+          <span className="pg-value">{progress}%</span>
+          <Button size="sm" variant={progressDirty ? 'primary' : 'secondary'} disabled={!progressDirty || savingProgress} onClick={handleSaveProgress}>
+            {savingProgress ? 'Saving...' : 'Save'}
+          </Button>
+        </div>
+      )}
 
       {errorMsg && <div className="nx-alert nx-alert-error">{errorMsg}</div>}
       {feedback && <div className="nx-alert nx-alert-success">{feedback}</div>}
 
+      {changesOpen && (
+        <div className="ch-banner" role="status">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true" style={{ flex: 'none', marginTop: 1 }}>
+            <path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" />
+          </svg>
+          <div>
+            <strong>{clientFirst} requested changes</strong>
+            <p>"{latestChanges.detail}"</p>
+            <small>{formatDate(latestChanges.at)} · Send a new handover when it is ready.</small>
+          </div>
+        </div>
+      )}
+
       <div className="pt-split">
         <div className="pt-main nx-stack-md">
-          <Card className="nx-stack-md">
-            <h2 className="nx-card-title" style={{ margin: 0 }}>Post an update</h2>
-            <form onSubmit={handlePostUpdate} className="nx-stack-md">
-              <div className="pt-pair">
-                <div className="nx-field">
-                  <label className="nx-label" htmlFor="emp-progress">
-                    Progress <span className="nx-money" style={{ color: 'var(--nx-accent-dark)' }}>{progress}%</span>
-                  </label>
-                  <input
-                    id="emp-progress"
-                    type="range"
-                    min="0"
-                    max="100"
-                    step="1"
-                    className="pt-range"
-                    value={progress}
-                    onChange={(e) => setProgress(e.target.value)}
-                  />
-                </div>
-                <div className="nx-field">
-                  <label className="nx-label" htmlFor="emp-status">Status</label>
-                  <select id="emp-status" className="nx-select" value={status} onChange={(e) => setStatus(e.target.value)}>
-                    <option value="approved">Approved</option>
-                    <option value="in_progress">In progress</option>
-                    <option value="under_review_by_client">Under review by client</option>
-                    <option value="completed">Completed</option>
-                  </select>
-                </div>
+          {waitingOnClient && !showForm && latestHandover && (
+            <>
+              <div className="pt-banner is-review">
+                <span>Waiting for {clientFirst} to review your handover.</span>
+                <Button size="sm" variant="secondary" onClick={() => setShowForm(true)}>Send an updated one</Button>
               </div>
-              <div className="nx-field">
-                <label className="nx-label" htmlFor="emp-note">What changed?</label>
-                <textarea
-                  id="emp-note"
-                  className="nx-textarea"
-                  rows={3}
-                  placeholder="The client sees this on their timeline"
-                  value={note}
-                  onChange={(e) => setNote(e.target.value)}
-                />
-              </div>
-              <div>
-                <Button type="submit">Post update</Button>
-              </div>
-            </form>
-          </Card>
-
-          <Card className="pt-card-dark nx-stack-md">
-            <div className="nx-row-between" style={{ flexWrap: 'wrap' }}>
-              <h2 className="nx-card-title" style={{ margin: 0 }}>Send handover</h2>
-              {serviceTitle && <span className="pt-tag-dark">{serviceTitle}</span>}
-            </div>
-            <form onSubmit={handleUploadDeliverable} className="nx-stack-md pt-dark-form">
-              <div className="nx-field">
-                <label className="nx-label" htmlFor="emp-detail-link">{labels.linkLabel}</label>
-                <input
-                  id="emp-detail-link"
-                  type="text"
-                  className="nx-input nx-ref"
-                  placeholder={labels.linkPlaceholder}
-                  value={handoverLink}
-                  onChange={(e) => setHandoverLink(e.target.value)}
-                />
-              </div>
-              <div className="nx-field">
-                <label className="nx-label" htmlFor="emp-detail-note">{labels.noteLabel}</label>
-                <textarea
-                  id="emp-detail-note"
-                  className="nx-textarea"
-                  rows={3}
-                  placeholder={labels.notePlaceholder}
-                  value={handoverNote}
-                  onChange={(e) => setHandoverNote(e.target.value)}
-                />
-              </div>
-              <div className="nx-field">
-                <span className="nx-label">{labels.fileLabel}</span>
-                <FileDrop id="emp-detail-file" file={deliverableFile} onChange={setDeliverableFile} hint="Optional" />
-              </div>
-              <div>
-                <Button type="submit" variant="accent" disabled={delivering}>
-                  {delivering ? 'Sending...' : labels.submitLabel}
-                </Button>
-              </div>
-            </form>
-          </Card>
-        </div>
-
-        <div className="pt-side nx-stack-md">
-          <Card className="nx-stack-sm" style={{ padding: 0, overflow: 'hidden' }}>
-            <div style={{ padding: '20px 22px 4px' }}>
-              <h2 className="nx-card-title" style={{ margin: 0 }}>Messages</h2>
-            </div>
-            <div className="pt-chat">
-              {messages.length === 0 ? (
-                <p className="nx-small" style={{ margin: 0 }}>No messages yet.</p>
-              ) : (
-                messages.map((m) => (
-                  <div key={m.id} className={`pt-bubble ${m.sender_id === user?.id ? 'is-mine' : ''}`}>
-                    {m.body}
-                    <small>
-                      {m.sender_id === user?.id ? 'You' : m.profiles?.full_name || 'Client'} · {formatDate(m.created_at)}
-                    </small>
-                  </div>
-                ))
-              )}
-            </div>
-            <form onSubmit={handleSendMessage} className="pt-chat-form">
-              <input
-                type="text"
-                className="nx-input"
-                aria-label="Write a message"
-                placeholder="Write a message"
-                value={replyText}
-                onChange={(e) => setReplyText(e.target.value)}
+              <HandoverCard
+                handover={latestHandover.handover}
+                createdAt={latestHandover.at}
+                senderName="you"
+                files={deliverables}
+                onOpenFile={handleOpenFile}
+                isDone={false}
               />
-              <Button type="submit">Send</Button>
-            </form>
-          </Card>
+            </>
+          )}
+
+          {isDone && latestHandover && (
+            <HandoverCard
+              handover={latestHandover.handover}
+              createdAt={latestHandover.at}
+              files={deliverables}
+              onOpenFile={handleOpenFile}
+              isDone
+            />
+          )}
+
+          {!isDone && (!waitingOnClient || showForm) && (
+            <Card className="pt-card-dark nx-stack-md">
+              <div className="nx-row-between" style={{ flexWrap: 'wrap' }}>
+                <div>
+                  <h2 className="nx-card-title" style={{ margin: 0 }}>{changesOpen ? 'Send the updated handover' : 'Send handover'}</h2>
+                  <p className="nx-small" style={{ margin: '4px 0 0' }}>The form matches the service. Change the type if needed.</p>
+                </div>
+                {showForm && (
+                  <button type="button" className="pt-close" aria-label="Close" onClick={() => setShowForm(false)}>
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
+                  </button>
+                )}
+              </div>
+              <HandoverForm
+                project={project}
+                user={user}
+                onSent={async () => {
+                  setShowForm(false);
+                  setFeedback(`Handover sent. ${clientFirst} can now approve it or ask for changes.`);
+                  await loadProject();
+                }}
+              />
+            </Card>
+          )}
 
           <Card className="nx-stack-sm">
             <h2 className="nx-card-title" style={{ margin: 0 }}>Client documents</h2>
@@ -357,21 +265,16 @@ export function EmployeeProjectDetailPage() {
               </div>
             )}
           </Card>
+        </div>
 
-          {deliverables.length > 0 && (
-            <Card className="nx-stack-sm">
-              <h2 className="nx-card-title" style={{ margin: 0 }}>Delivered files</h2>
-              <div className="pt-list">
-                {deliverables.map((f) => (
-                  <div key={f.id} className="pt-list-item">
-                    <span className="pt-file-badge" aria-hidden="true">{(f.file_name.split('.').pop() || 'file').slice(0, 4).toUpperCase()}</span>
-                    <span className="pt-list-title" style={{ flex: 1, minWidth: 0, wordBreak: 'break-all', fontSize: '0.88rem' }}>{f.file_name}</span>
-                    <Button size="sm" variant="ghost" onClick={() => handleOpenFile(f.storage_path)}>Open</Button>
-                  </div>
-                ))}
-              </div>
-            </Card>
-          )}
+        <div className="pt-side pt-sticky">
+          <ProjectChat
+            projectId={project.id}
+            user={user}
+            myName={profile?.full_name || 'Developer'}
+            counterpart={{ name: clientName, role: client?.company_name ? `Client · ${client.company_name}` : 'Client' }}
+            events={chatEvents}
+          />
         </div>
       </div>
     </div>

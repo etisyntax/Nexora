@@ -1,23 +1,16 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Button, Card, DataTable, FileDrop, PageHeader, Progress, StatusPill } from '../../components/ui/Primitives';
+import { Button, Card, DataTable, PageHeader, Progress, StatusPill } from '../../components/ui/Primitives';
+import { HandoverForm } from '../../components/project/HandoverForm';
 import { useAuth } from '../../context/AuthContext';
 import { supabase } from '../../lib/supabase';
 import { formatDate } from '../../lib/formatters';
-import {
-  encodeHandoverNote,
-  getHandoverLabels,
-  getServiceHandoverKind,
-} from '../../lib/deliverables';
+
 
 export function EmployeeProjectsPage() {
   const { user } = useAuth();
   const [projects, setProjects] = useState([]);
   const [selectedProject, setSelectedProject] = useState(null);
-  const [deliverableFile, setDeliverableFile] = useState(null);
-  const [handoverLink, setHandoverLink] = useState('');
-  const [handoverNote, setHandoverNote] = useState('');
-  const [sending, setSending] = useState(false);
   const [msg, setMsg] = useState('');
   const [errMsg, setErrMsg] = useState('');
 
@@ -37,73 +30,6 @@ export function EmployeeProjectsPage() {
   useEffect(() => {
     void loadProjects();
   }, [user?.id]);
-
-  const serviceTitle = selectedProject?.services?.title || '';
-  const handoverKind = getServiceHandoverKind(serviceTitle);
-  const labels = getHandoverLabels(handoverKind);
-
-  const handleSendDeliverable = async (e) => {
-    e.preventDefault();
-    if (!selectedProject || (!deliverableFile && !handoverLink.trim() && !handoverNote.trim())) {
-      return;
-    }
-    setSending(true);
-    setMsg('');
-    setErrMsg('');
-
-    if (deliverableFile) {
-      const uploaderId = user?.id || selectedProject.client_id;
-      const storagePath = `${uploaderId}/deliverables/${selectedProject.id}/${Date.now()}-${deliverableFile.name}`;
-      const { error: upErr } = await supabase.storage
-        .from('project-files')
-        .upload(storagePath, deliverableFile);
-
-      if (upErr) {
-        setSending(false);
-        setErrMsg(upErr.message);
-        return;
-      }
-
-      const { error: dbErr } = await supabase.from('project_files').insert({
-        project_id: selectedProject.id,
-        uploaded_by: user?.id || null,
-        file_name: deliverableFile.name,
-        file_size: deliverableFile.size,
-        mime_type: deliverableFile.type || 'application/octet-stream',
-        storage_path: storagePath,
-        category: 'deliverable',
-      });
-
-      if (dbErr) {
-        setSending(false);
-        setErrMsg(dbErr.message);
-        return;
-      }
-    }
-
-    await supabase.from('project_updates').insert({
-      project_id: selectedProject.id,
-      author_id: user?.id || null,
-      previous_status: selectedProject.status,
-      new_status: selectedProject.status,
-      progress_percent: selectedProject.progress_percent || 0,
-      note: encodeHandoverNote({
-        kind: handoverKind,
-        serviceTitle,
-        link: handoverLink,
-        note: handoverNote,
-        fileName: deliverableFile?.name || '',
-      }),
-    });
-
-    setSending(false);
-    setDeliverableFile(null);
-    setHandoverLink('');
-    setHandoverNote('');
-    setMsg(`Handover sent for ${selectedProject.title}.`);
-    setSelectedProject(null);
-    await loadProjects();
-  };
 
   return (
     <div className="nx-stack-lg">
@@ -159,44 +85,24 @@ export function EmployeeProjectsPage() {
               <div>
                 <div className="nx-small">Send handover</div>
                 <h2 className="nx-card-title" style={{ margin: 0 }}>{selectedProject.title}</h2>
-                {serviceTitle && <div className="nx-small">{serviceTitle}</div>}
+                {selectedProject.services?.title && <div className="nx-small">{selectedProject.services.title}</div>}
               </div>
               <button type="button" className="pt-close" aria-label="Close" onClick={() => setSelectedProject(null)}>
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
               </button>
             </div>
 
-            <form onSubmit={handleSendDeliverable} className="nx-stack-md pt-dark-form">
-              <div className="nx-field">
-                <label className="nx-label" htmlFor="emp-deliv-link">{labels.linkLabel}</label>
-                <input
-                  id="emp-deliv-link"
-                  type="text"
-                  className="nx-input nx-ref"
-                  placeholder={labels.linkPlaceholder}
-                  value={handoverLink}
-                  onChange={(e) => setHandoverLink(e.target.value)}
-                />
-              </div>
-              <div className="nx-field">
-                <label className="nx-label" htmlFor="emp-deliv-note">{labels.noteLabel}</label>
-                <textarea
-                  id="emp-deliv-note"
-                  className="nx-textarea"
-                  rows={3}
-                  placeholder={labels.notePlaceholder}
-                  value={handoverNote}
-                  onChange={(e) => setHandoverNote(e.target.value)}
-                />
-              </div>
-              <div className="nx-field">
-                <span className="nx-label">{labels.fileLabel}</span>
-                <FileDrop id="emp-deliv-file" file={deliverableFile} onChange={setDeliverableFile} hint="Optional" />
-              </div>
-              <Button type="submit" variant="accent" disabled={sending}>
-                {sending ? 'Sending...' : labels.submitLabel}
-              </Button>
-            </form>
+            <HandoverForm
+              key={selectedProject.id}
+              project={selectedProject}
+              user={user}
+              compact
+              onSent={async () => {
+                setMsg(`Handover sent for ${selectedProject.title}.`);
+                setSelectedProject(null);
+                await loadProjects();
+              }}
+            />
           </Card>
         )}
       </div>
