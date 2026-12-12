@@ -19,7 +19,12 @@ import { supabase } from '../lib/supabase';
 export function ResetPasswordPage() {
   const navigate = useNavigate();
 
-  const [step, setStep] = useState('email'); // email | code | link
+  // Opened from an old-style reset link? Then skip straight to the new password form.
+  const [step, setStep] = useState(() =>
+    window.location.hash.includes('type=recovery') || window.location.hash.includes('access_token=')
+      ? 'link'
+      : 'email'
+  ); // email | code | link
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -30,10 +35,6 @@ export function ResetPasswordPage() {
   const [successMsg, setSuccessMsg] = useState('');
 
   useEffect(() => {
-    if (window.location.hash.includes('type=recovery') || window.location.hash.includes('access_token=')) {
-      setStep('link');
-    }
-
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event) => {
