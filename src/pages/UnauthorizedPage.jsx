@@ -1,5 +1,4 @@
 import { Link, useNavigate } from 'react-router-dom';
-import { Button, Card } from '../components/ui/Primitives';
 import { useAuth } from '../context/AuthContext';
 
 export function UnauthorizedPage() {
@@ -12,23 +11,22 @@ export function UnauthorizedPage() {
   };
 
   return (
-    <div className="nx-container" style={{ maxWidth: 480, padding: '64px 20px' }}>
-      <Card style={{ textAlign: 'center', padding: '32px 24px' }}>
-        <h1 className="nx-card-title" style={{ fontSize: '1.4rem' }}>
-          You do not have access
-        </h1>
-        <p className="nx-muted" style={{ margin: '8px 0 20px' }}>
-          This page is outside your role, or your account is deactivated.
-        </p>
-        <div className="nx-row" style={{ justifyContent: 'center', flexWrap: 'wrap' }}>
-          <Link to={dashboardPath}>
-            <Button variant="primary">Go to my dashboard</Button>
-          </Link>
-          <Button variant="secondary" onClick={handleSwitchAccount}>
-            Sign in as another user
-          </Button>
-        </div>
-      </Card>
+    <div className="au-plain">
+      <span className="au-lock">
+        <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="var(--nx-accent)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4" />
+        </svg>
+      </span>
+      <h1 className="au-title">You do not have access to this area.</h1>
+      <p className="au-sub" style={{ margin: 0 }}>
+        It belongs to a different role, or your account is not active. Ask an admin if this looks wrong.
+      </p>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
+        <Link to={dashboardPath || '/'} className="au-btn au-btn-accent">Back to my workspace</Link>
+        <button type="button" className="au-btn au-btn-line-light" onClick={handleSwitchAccount}>
+          Sign in as someone else
+        </button>
+      </div>
     </div>
   );
 }

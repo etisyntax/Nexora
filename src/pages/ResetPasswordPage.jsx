@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Button, Card } from '../components/ui/Primitives';
+import { PasswordInput } from '../components/ui/PasswordInput';
 import { supabase } from '../lib/supabase';
 
 export function ResetPasswordPage() {
@@ -48,7 +48,7 @@ export function ResetPasswordPage() {
       return;
     }
 
-    setSuccessMsg('Password reset link sent. Check your inbox (and spam folder) to continue.');
+    setSuccessMsg('sent');
   };
 
   const handleUpdatePassword = async (e) => {
@@ -74,100 +74,71 @@ export function ResetPasswordPage() {
       return;
     }
 
-    setSuccessMsg('Password updated successfully. Redirecting to sign in...');
+    setSuccessMsg('Password updated. Taking you to sign in...');
     setTimeout(() => {
       navigate('/login', { replace: true });
     }, 1500);
   };
 
+  const linkSent = !isRecoveryMode && successMsg === 'sent';
+
   return (
-    <div className="nx-container" style={{ maxWidth: 440, padding: '56px 20px' }}>
-      <Card>
-        <h1 className="nx-card-title" style={{ fontSize: '1.4rem' }}>
-          {isRecoveryMode ? 'Set a new password' : 'Reset your password'}
-        </h1>
-        <p className="nx-muted" style={{ marginTop: 0 }}>
-          {isRecoveryMode
-            ? 'Enter your new NEXORA password below.'
-            : 'Enter your account email and we will send you a password reset link.'}
-        </p>
-
-        {errorMsg && (
-          <div className="nx-alert nx-alert-error" style={{ marginBottom: 14 }}>
-            {errorMsg}
+    <div className="au-stack">
+      {linkSent ? (
+        <div className="au-card">
+          <span className="au-done">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M4 4h16v16H4zM4 6l8 7 8-7" />
+            </svg>
+          </span>
+          <h1 className="au-title">Check your inbox</h1>
+          <p className="au-sub" style={{ marginTop: 0 }}>
+            If that email has an account, a reset link is on its way. Check spam too.
+          </p>
+          <button type="button" className="au-link-btn" onClick={() => setSuccessMsg('')}>
+            Use a different email
+          </button>
+        </div>
+      ) : isRecoveryMode ? (
+        <form className="au-card" onSubmit={handleUpdatePassword}>
+          <div>
+            <h1 className="au-title">Set a new password</h1>
+            <p className="au-sub">At least 6 characters.</p>
           </div>
-        )}
-        {successMsg && (
-          <div className="nx-alert nx-alert-success" style={{ marginBottom: 14 }}>
-            {successMsg}
+          {errorMsg && <div className="nx-alert nx-alert-error">{errorMsg}</div>}
+          {successMsg && <div className="nx-alert nx-alert-success">{successMsg}</div>}
+          <div className="au-field">
+            <label htmlFor="reset-new">New password</label>
+            <PasswordInput id="reset-new" autoComplete="new-password" minLength={6} value={newPassword} onChange={(e) => setNewPassword(e.target.value)} />
           </div>
-        )}
+          <div className="au-field">
+            <label htmlFor="reset-confirm">Confirm new password</label>
+            <PasswordInput id="reset-confirm" autoComplete="new-password" minLength={6} value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} />
+          </div>
+          <button type="submit" className="au-submit" disabled={submitting}>
+            {submitting ? 'Saving...' : 'Save new password'}
+          </button>
+        </form>
+      ) : (
+        <form className="au-card" onSubmit={handleRequestReset}>
+          <div>
+            <h1 className="au-title">Reset your password</h1>
+            <p className="au-sub">Enter your account email and we will send a reset link.</p>
+          </div>
+          {errorMsg && <div className="nx-alert nx-alert-error">{errorMsg}</div>}
+          <label className="au-field" htmlFor="reset-email">
+            Email address
+            <input id="reset-email" type="email" className="au-input" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+          </label>
+          <button type="submit" className="au-submit" disabled={submitting}>
+            {submitting ? 'Sending...' : 'Send reset link'}
+          </button>
+        </form>
+      )}
 
-        {isRecoveryMode ? (
-          <form onSubmit={handleUpdatePassword} className="nx-stack-md">
-            <div className="nx-field">
-              <label className="nx-label" htmlFor="new-password">
-                New password
-              </label>
-              <input
-                id="new-password"
-                type="password"
-                minLength={6}
-                className="nx-input"
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                required
-              />
-            </div>
-
-            <div className="nx-field">
-              <label className="nx-label" htmlFor="confirm-password">
-                Confirm new password
-              </label>
-              <input
-                id="confirm-password"
-                type="password"
-                minLength={6}
-                className="nx-input"
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                required
-              />
-            </div>
-
-            <Button type="submit" disabled={submitting}>
-              {submitting ? 'Updating...' : 'Update Password'}
-            </Button>
-          </form>
-        ) : (
-          <form onSubmit={handleRequestReset} className="nx-stack-md">
-            <div className="nx-field">
-              <label className="nx-label" htmlFor="reset-email">
-                Email address
-              </label>
-              <input
-                id="reset-email"
-                type="email"
-                className="nx-input"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-              />
-            </div>
-
-            <Button type="submit" disabled={submitting}>
-              {submitting ? 'Sending link...' : 'Send Reset Link'}
-            </Button>
-          </form>
-        )}
-
-        <p className="nx-small" style={{ marginTop: 16, marginBottom: 0 }}>
-          Remembered your password?{' '}
-          <Link to="/login" style={{ fontWeight: 600 }}>
-            Back to Sign In
-          </Link>
-        </p>
-      </Card>
+      <p className="au-foot">
+        Remembered it? <Link to="/login">Back to sign in</Link>
+      </p>
     </div>
   );
 }

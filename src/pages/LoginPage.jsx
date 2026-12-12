@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Button, Card } from '../components/ui/Primitives';
+import { PasswordInput } from '../components/ui/PasswordInput';
 import { useAuth } from '../context/AuthContext';
 import { getDashboardPathForRole } from '../lib/supabase';
 
@@ -47,67 +47,49 @@ export function LoginPage() {
   };
 
   return (
-    <div className="nx-container" style={{ maxWidth: 440, padding: '56px 20px' }}>
-      <Card>
-        <h1 className="nx-card-title" style={{ fontSize: '1.4rem' }}>
-          Sign in to NEXORA
-        </h1>
-        <p className="nx-muted" style={{ marginTop: 0 }}>
-          Access your workspace, project updates and billing.
-        </p>
+    <div className="au-stack">
+      <form className="au-card" onSubmit={handleSubmit}>
+        <div>
+          <h1 className="au-title">Welcome back</h1>
+          <p className="au-sub">Clients, developers and admins all sign in here.</p>
+        </div>
 
-        {errorMsg && (
-          <div className="nx-alert nx-alert-error" style={{ marginBottom: 14 }}>
-            {errorMsg}
+        {errorMsg && <div className="nx-alert nx-alert-error">{errorMsg}</div>}
+
+        <label className="au-field" htmlFor="login-email">
+          Email address
+          <input
+            id="login-email"
+            type="email"
+            className="au-input"
+            autoComplete="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+          />
+        </label>
+
+        <div className="au-field">
+          <div className="au-label-row">
+            <label htmlFor="login-password">Password</label>
+            <Link to="/reset-password">Forgot it?</Link>
           </div>
-        )}
+          <PasswordInput
+            id="login-password"
+            autoComplete="current-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
+        </div>
 
-        <form onSubmit={handleSubmit} className="nx-stack-md">
-          <div className="nx-field">
-            <label className="nx-label" htmlFor="login-email">
-              Email address
-            </label>
-            <input
-              id="login-email"
-              type="email"
-              className="nx-input"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-            />
-          </div>
+        <button type="submit" className="au-submit" disabled={submitting}>
+          {submitting ? 'Signing in...' : 'Sign in'}
+        </button>
+      </form>
 
-          <div className="nx-field">
-            <div className="nx-row-between">
-              <label className="nx-label" htmlFor="login-password">
-                Password
-              </label>
-              <Link to="/reset-password" className="nx-small">
-                Forgot password?
-              </Link>
-            </div>
-            <input
-              id="login-password"
-              type="password"
-              className="nx-input"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-            />
-          </div>
-
-          <Button type="submit" disabled={submitting}>
-            {submitting ? 'Signing in...' : 'Sign In'}
-          </Button>
-        </form>
-
-        <p className="nx-small" style={{ marginTop: 16, marginBottom: 0 }}>
-          Need an account?{' '}
-          <Link to="/register" style={{ fontWeight: 600 }}>
-            Create one
-          </Link>
-        </p>
-      </Card>
+      <p className="au-foot">
+        New to Nexora? <Link to="/register">Create a client account</Link>
+      </p>
     </div>
   );
 }

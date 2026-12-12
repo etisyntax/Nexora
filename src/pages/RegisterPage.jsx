@@ -1,8 +1,27 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Button, Card } from '../components/ui/Primitives';
+import { PasswordInput } from '../components/ui/PasswordInput';
 import { useAuth } from '../context/AuthContext';
 import { getDashboardPathForRole } from '../lib/supabase';
+
+// Rough strength guide: length plus a mix of character types.
+function passwordStrength(value) {
+  if (!value) return 0;
+  let score = 0;
+  if (value.length >= 8) score += 1;
+  if (/[A-Z]/.test(value) && /[a-z]/.test(value)) score += 1;
+  if (/\d/.test(value)) score += 1;
+  if (/[^A-Za-z0-9]/.test(value)) score += 1;
+  return Math.max(score, 1);
+}
+
+const STRENGTH = [
+  null,
+  { label: 'Weak. Make it longer and mix in numbers.', color: 'var(--nx-error-text)' },
+  { label: 'Fair. Add numbers or symbols.', color: 'var(--nx-warning-text)' },
+  { label: 'Good. A symbol would make it strong.', color: 'var(--nx-success-text)' },
+  { label: 'Strong.', color: 'var(--nx-success-text)' },
+];
 
 export function RegisterPage() {
   const { signUp, isAuthenticated, isActive, role, loading } = useAuth();
@@ -47,113 +66,74 @@ export function RegisterPage() {
     if (data?.session) {
       navigate('/dashboard', { replace: true });
     } else {
-      setInfoMsg('Account created. Check your email if confirmation is required, then sign in.');
+      setInfoMsg('Account created. Check your email to confirm it, then sign in.');
     }
   };
 
+  const strength = passwordStrength(password);
+
   return (
-    <div className="nx-container" style={{ maxWidth: 460, padding: '48px 20px' }}>
-      <Card>
-        <h1 className="nx-card-title" style={{ fontSize: '1.4rem' }}>
-          Create your NEXORA account
-        </h1>
-        <p className="nx-muted" style={{ marginTop: 0 }}>
-          Register to submit project requests and track work.
-        </p>
+    <div className="au-stack au-stack-wide">
+      <form className="au-card" onSubmit={handleSubmit}>
+        <div>
+          <h1 className="au-title">Open your client portal</h1>
+          <p className="au-sub">Free to create. You send your first brief from inside.</p>
+        </div>
 
-        {errorMsg && (
-          <div className="nx-alert nx-alert-error" style={{ marginBottom: 14 }}>
-            {errorMsg}
-          </div>
-        )}
-        {infoMsg && (
-          <div className="nx-alert nx-alert-success" style={{ marginBottom: 14 }}>
-            {infoMsg}
-          </div>
-        )}
+        {errorMsg && <div className="nx-alert nx-alert-error">{errorMsg}</div>}
+        {infoMsg && <div className="nx-alert nx-alert-success">{infoMsg}</div>}
 
-        <form onSubmit={handleSubmit} className="nx-stack-md">
-          <div className="nx-field">
-            <label className="nx-label" htmlFor="reg-name">
-              Full name
-            </label>
-            <input
-              id="reg-name"
-              type="text"
-              className="nx-input"
-              value={fullName}
-              onChange={(e) => setFullName(e.target.value)}
-              required
-            />
-          </div>
+        <label className="au-field" htmlFor="reg-name">
+          Full name
+          <input id="reg-name" type="text" className="au-input" autoComplete="name" value={fullName} onChange={(e) => setFullName(e.target.value)} required />
+        </label>
 
-          <div className="nx-field">
-            <label className="nx-label" htmlFor="reg-company">
-              Company name (optional)
-            </label>
-            <input
-              id="reg-company"
-              type="text"
-              className="nx-input"
-              value={companyName}
-              onChange={(e) => setCompanyName(e.target.value)}
-            />
-          </div>
+        <div className="au-pair">
+          <label className="au-field" htmlFor="reg-company">
+            <span>Company <small>optional</small></span>
+            <input id="reg-company" type="text" className="au-input" autoComplete="organization" value={companyName} onChange={(e) => setCompanyName(e.target.value)} />
+          </label>
+          <label className="au-field" htmlFor="reg-phone">
+            <span>Phone <small>optional</small></span>
+            <input id="reg-phone" type="tel" className="au-input" autoComplete="tel" placeholder="+234" value={phone} onChange={(e) => setPhone(e.target.value)} />
+          </label>
+        </div>
 
-          <div className="nx-field">
-            <label className="nx-label" htmlFor="reg-phone">
-              Phone number (optional)
-            </label>
-            <input
-              id="reg-phone"
-              type="tel"
-              className="nx-input"
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-            />
-          </div>
+        <label className="au-field" htmlFor="reg-email">
+          Email address
+          <input id="reg-email" type="email" className="au-input" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+        </label>
 
-          <div className="nx-field">
-            <label className="nx-label" htmlFor="reg-email">
-              Email address
-            </label>
-            <input
-              id="reg-email"
-              type="email"
-              className="nx-input"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-            />
-          </div>
+        <div className="au-field">
+          <label htmlFor="reg-password">Password</label>
+          <PasswordInput id="reg-password" autoComplete="new-password" minLength={6} value={password} onChange={(e) => setPassword(e.target.value)} />
+          {password && (
+            <>
+              <div className="au-meter" aria-hidden="true">
+                {[1, 2, 3, 4].map((n) => (
+                  <span key={n} style={n <= strength ? { background: STRENGTH[strength].color } : undefined} />
+                ))}
+              </div>
+              <small style={{ color: STRENGTH[strength].color, fontWeight: 500 }}>{STRENGTH[strength].label}</small>
+            </>
+          )}
+        </div>
 
-          <div className="nx-field">
-            <label className="nx-label" htmlFor="reg-password">
-              Password
-            </label>
-            <input
-              id="reg-password"
-              type="password"
-              minLength={6}
-              className="nx-input"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-            />
-          </div>
+        <button type="submit" className="au-submit" disabled={submitting}>
+          {submitting ? 'Creating account...' : 'Create account'}
+        </button>
 
-          <Button type="submit" disabled={submitting}>
-            {submitting ? 'Creating Account...' : 'Create Account'}
-          </Button>
-        </form>
+        <div className="au-note">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true" style={{ flex: 'none', marginTop: 1 }}>
+            <path d="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 16v-4M12 8h.01" />
+          </svg>
+          <span>Joining as a developer? Use the email your admin approved and you will land in the developer workspace.</span>
+        </div>
+      </form>
 
-        <p className="nx-small" style={{ marginTop: 16, marginBottom: 0 }}>
-          Already have an account?{' '}
-          <Link to="/login" style={{ fontWeight: 600 }}>
-            Sign In
-          </Link>
-        </p>
-      </Card>
+      <p className="au-foot">
+        Already have an account? <Link to="/login">Sign in</Link>
+      </p>
     </div>
   );
 }
