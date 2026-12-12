@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Button, Card, DataTable, StatusPill } from '../../components/ui/Primitives';
+import { Button, Card, DataTable, PageHeader, StatusPill } from '../../components/ui/Primitives';
 import { useAuth } from '../../context/AuthContext';
 import { supabase } from '../../lib/supabase';
 import { formatDate } from '../../lib/formatters';
@@ -47,65 +47,67 @@ export function ClientSupportPage() {
     await loadSupport();
   };
 
+  const columns = [
+    { key: 'subject', label: 'Subject', render: (t) => <strong>{t.subject}</strong> },
+    { key: 'status', label: 'Status', render: (t) => <StatusPill status={t.status} /> },
+  ];
+
   return (
     <div className="nx-stack-lg">
-      <h1 style={{ margin: 0 }}>Support &amp; updates</h1>
+      <PageHeader title="Support" description="Anything outside a project chat goes here." />
 
-      <DataTable
-        columns={[
-          { key: 'id', label: 'Ticket', render: (t) => `#${t.id.slice(0, 4)}` },
-          { key: 'subject', label: 'Subject', render: (t) => t.subject },
-          { key: 'status', label: 'Status', render: (t) => <StatusPill status={t.status} /> },
-        ]}
-        rows={tickets}
-        emptyTitle="No support tickets"
-      />
+      <div className="pt-split">
+        <div className="pt-main nx-stack-md">
+          <DataTable columns={columns} rows={tickets} emptyTitle="No tickets yet" />
 
-      <div className="nx-grid-2">
-        <Card className="nx-stack-md">
-          <h2 className="nx-card-title">Open a ticket</h2>
-          <form onSubmit={handleOpenTicket} className="nx-stack-md">
-            <div className="nx-field">
-              <label className="nx-label" htmlFor="ticket-subject">
-                Subject
-              </label>
-              <input
-                id="ticket-subject"
-                type="text"
-                className="nx-input"
-                value={subject}
-                onChange={(e) => setSubject(e.target.value)}
-                required
-              />
-            </div>
-            <div className="nx-field">
-              <label className="nx-label" htmlFor="ticket-details">
-                Details
-              </label>
-              <textarea
-                id="ticket-details"
-                className="nx-textarea"
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                required
-              />
-            </div>
-            <Button type="submit">Submit Ticket</Button>
-          </form>
-        </Card>
-
-        <Card className="nx-stack-md">
-          <h2 className="nx-card-title">Announcements</h2>
-          {announcements.length === 0 ? (
-            <div className="nx-small">No announcements at the moment.</div>
-          ) : (
-            announcements.map((a) => (
-              <div key={a.id}>
-                <strong>{a.title}</strong>
-                {a.body && <p className="nx-small" style={{ margin: '4px 0' }}>{a.body}</p>}
-                <div className="nx-small">{formatDate(a.created_at)}</div>
+          <Card className="nx-stack-md">
+            <h2 className="nx-card-title" style={{ margin: 0 }}>Open a ticket</h2>
+            <form onSubmit={handleOpenTicket} className="nx-stack-md">
+              <div className="nx-field">
+                <label className="nx-label" htmlFor="ticket-subject">Subject</label>
+                <input
+                  id="ticket-subject"
+                  type="text"
+                  className="nx-input"
+                  placeholder="Short summary"
+                  value={subject}
+                  onChange={(e) => setSubject(e.target.value)}
+                  required
+                />
               </div>
-            ))
+              <div className="nx-field">
+                <label className="nx-label" htmlFor="ticket-desc">Details</label>
+                <textarea
+                  id="ticket-desc"
+                  className="nx-textarea"
+                  rows={4}
+                  placeholder="What happened, and what you expected"
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  required
+                />
+              </div>
+              <div>
+                <Button type="submit">Submit ticket</Button>
+              </div>
+            </form>
+          </Card>
+        </div>
+
+        <Card className="pt-side pt-card-dark nx-stack-sm">
+          <h2 className="nx-card-title" style={{ margin: 0 }}>Announcements</h2>
+          {announcements.length === 0 ? (
+            <p className="nx-small" style={{ margin: 0 }}>Nothing new from the team.</p>
+          ) : (
+            <div className="pt-list">
+              {announcements.map((a) => (
+                <article key={a.id} className="pt-announce">
+                  <div className="pt-announce-date">{formatDate(a.created_at)}</div>
+                  <h3>{a.title}</h3>
+                  <p>{a.body}</p>
+                </article>
+              ))}
+            </div>
           )}
         </Card>
       </div>

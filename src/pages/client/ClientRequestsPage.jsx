@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
-import { Button, Card, DataTable, StatusPill } from '../../components/ui/Primitives';
+import { useSearchParams } from 'react-router-dom';
+import { Button, Card, DataTable, FileDrop, PageHeader, StatusPill } from '../../components/ui/Primitives';
 import { useAuth } from '../../context/AuthContext';
 import { supabase } from '../../lib/supabase';
 
 export function ClientRequestsPage() {
   const { user } = useAuth();
+  const [searchParams] = useSearchParams();
   const [requests, setRequests] = useState([]);
   const [services, setServices] = useState([]);
   const [title, setTitle] = useState('');
@@ -35,7 +37,10 @@ export function ClientRequestsPage() {
     setRequests(reqRes.data || []);
     setServices(srvRes.data || []);
     if (!serviceId && srvRes.data?.[0]?.id) {
-      setServiceId(srvRes.data[0].id);
+      // Coming from "Request this build" on the Services page preselects that service.
+      const wanted = searchParams.get('service');
+      const match = wanted && srvRes.data.find((srv) => String(srv.id) === wanted);
+      setServiceId(match ? match.id : srvRes.data[0].id);
     }
   };
 
@@ -105,7 +110,7 @@ export function ClientRequestsPage() {
     setBudget('');
     setDeadline('');
     setFile(null);
-    setMsg(`Project request submitted.${uploadWarning}`);
+    setMsg(`Request sent. The team will review it soon.${uploadWarning}`);
     await loadData();
   };
 
@@ -125,13 +130,13 @@ export function ClientRequestsPage() {
     }
 
     setExtraFile(null);
-    setMsg('Supporting file uploaded to your request.');
+    setMsg('File added to your request.');
     await loadData();
   };
 
   const columns = [
     { key: 'title', label: 'Request', render: (r) => <strong>{r.title}</strong> },
-    { key: 'service', label: 'Service', render: (r) => r.services?.title || '—' },
+    { key: 'service', label: 'Service', render: (r) => r.services?.title || <span className="nx-small">Not set</span> },
     {
       key: 'status',
       label: 'Status',
@@ -139,8 +144,8 @@ export function ClientRequestsPage() {
     },
     {
       key: 'notes',
-      label: 'Team Note',
-      render: (r) => <span className="nx-small">{r.reviewer_notes || '—'}</span>,
+      label: 'Team note',
+      render: (r) => <span className="nx-small">{r.reviewer_notes || 'None yet'}</span>,
     },
     {
       key: 'upload',
@@ -156,7 +161,7 @@ export function ClientRequestsPage() {
             setErrMsg('');
           }}
         >
-          + Upload File
+          Add file
         </Button>
       ),
     },
@@ -164,159 +169,135 @@ export function ClientRequestsPage() {
 
   return (
     <div className="nx-stack-lg">
-      <h1 style={{ margin: 0 }}>My requests</h1>
+      <PageHeader title="Project requests" description="Send a brief, then follow it from review to a live project." />
 
       {errMsg && <div className="nx-alert nx-alert-error">{errMsg}</div>}
       {msg && <div className="nx-alert nx-alert-success">{msg}</div>}
 
-      <DataTable columns={columns} rows={requests} emptyTitle="No requests submitted yet" />
+      <div className="pt-split">
+        <div className="pt-main nx-stack-md">
+          <DataTable columns={columns} rows={requests} emptyTitle="No requests yet. Send your first brief." />
 
-      {requests.length > 0 && (
-        <Card className="nx-stack-md" style={{ maxWidth: 640 }}>
-          <div className="nx-row-between">
-            <h2 className="nx-card-title" style={{ margin: 0 }}>
-              Add proposal or roadmap to an existing request
-            </h2>
-            {attachRequestId && (
-              <Button size="sm" variant="ghost" onClick={() => setAttachRequestId('')}>
-                Clear
-              </Button>
-            )}
+          {requests.length > 0 && attachRequestId && (
+            <Card className="nx-stack-md">
+              <div className="nx-row-between">
+                <h2 className="nx-card-title" style={{ margin: 0 }}>Add a file to a request</h2>
+                <Button size="sm" variant="ghost" onClick={() => setAttachRequestId('')}>
+                  Close
+                </Button>
+              </div>
+              <form onSubmit={handleAttachExisting} className="nx-stack-md">
+                <div className="nx-field">
+                  <label className="nx-label" htmlFor="attach-req-select">Request</label>
+                  <select
+                    id="attach-req-select"
+                    className="nx-select"
+                    value={attachRequestId}
+                    onChange={(e) => setAttachRequestId(e.target.value)}
+                    required
+                  >
+                    <option value="">Choose a request</option>
+                    {requests.map((r) => (
+                      <option key={r.id} value={r.id}>{r.title}</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="nx-field">
+                  <span className="nx-label">Proposal or roadmap</span>
+                  <FileDrop id="attach-req-file" file={extraFile} onChange={setExtraFile} required />
+                </div>
+                <Button type="submit" disabled={uploadingExtra || !extraFile}>
+                  {uploadingExtra ? 'Uploading...' : 'Upload file'}
+                </Button>
+              </form>
+            </Card>
+          )}
+        </div>
+
+        <Card className="pt-side pt-sticky nx-stack-md">
+          <div>
+            <h2 className="nx-card-title" style={{ margin: 0 }}>New request</h2>
+            <p className="nx-small" style={{ margin: '4px 0 0' }}>Takes about five minutes.</p>
           </div>
-          <form onSubmit={handleAttachExisting} className="nx-stack-md">
+
+          <form onSubmit={handleCreate} className="nx-stack-md">
             <div className="nx-field">
-              <label className="nx-label" htmlFor="attach-req-select">
-                Select request
-              </label>
+              <label className="nx-label" htmlFor="req-title">Project title</label>
+              <input
+                id="req-title"
+                type="text"
+                className="nx-input"
+                placeholder="e.g. Clinic booking portal"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                required
+              />
+            </div>
+
+            <div className="nx-field">
+              <label className="nx-label" htmlFor="req-service">Service</label>
               <select
-                id="attach-req-select"
+                id="req-service"
                 className="nx-select"
-                value={attachRequestId}
-                onChange={(e) => setAttachRequestId(e.target.value)}
+                value={serviceId}
+                onChange={(e) => setServiceId(e.target.value)}
                 required
               >
-                <option value="">Choose a request</option>
-                {requests.map((r) => (
-                  <option key={r.id} value={r.id}>
-                    {r.title}
-                  </option>
+                {services.map((srv) => (
+                  <option key={srv.id} value={srv.id}>{srv.title}</option>
                 ))}
               </select>
             </div>
+
             <div className="nx-field">
-              <label className="nx-label" htmlFor="attach-req-file">
-                Proposal / roadmap file
-              </label>
-              <input
-                id="attach-req-file"
-                type="file"
-                onChange={(e) => setExtraFile(e.target.files?.[0] || null)}
+              <label className="nx-label" htmlFor="req-desc">What should it do?</label>
+              <textarea
+                id="req-desc"
+                className="nx-textarea"
+                rows={4}
+                placeholder="Who uses it, the key screens, anything you already have"
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
                 required
               />
             </div>
-            <Button type="submit" size="sm" disabled={uploadingExtra || !extraFile}>
-              {uploadingExtra ? 'Uploading...' : 'Upload File'}
+
+            <div className="pt-pair">
+              <div className="nx-field">
+                <label className="nx-label" htmlFor="req-budget">Budget (₦)</label>
+                <input
+                  id="req-budget"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  className="nx-input nx-money"
+                  value={budget}
+                  onChange={(e) => setBudget(e.target.value)}
+                />
+              </div>
+              <div className="nx-field">
+                <label className="nx-label" htmlFor="req-deadline">Ideal deadline</label>
+                <input
+                  id="req-deadline"
+                  type="date"
+                  className="nx-input"
+                  value={deadline}
+                  onChange={(e) => setDeadline(e.target.value)}
+                />
+              </div>
+            </div>
+
+            <div className="nx-field">
+              <span className="nx-label">Brief or roadmap <span className="nx-small" style={{ fontWeight: 400 }}>optional</span></span>
+              <FileDrop id="req-file" file={file} onChange={setFile} />
+            </div>
+
+            <Button type="submit" disabled={submitting}>
+              {submitting ? 'Sending...' : 'Submit request'}
             </Button>
           </form>
         </Card>
-      )}
-
-      <Card className="nx-stack-md" style={{ maxWidth: 640 }}>
-        <h2 className="nx-card-title">New project request</h2>
-
-        <form onSubmit={handleCreate} className="nx-stack-md">
-          <div className="nx-field">
-            <label className="nx-label" htmlFor="req-title">
-              Project title
-            </label>
-            <input
-              id="req-title"
-              type="text"
-              className="nx-input"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              required
-            />
-          </div>
-
-          <div className="nx-field">
-            <label className="nx-label" htmlFor="req-service">
-              Service category
-            </label>
-            <select
-              id="req-service"
-              className="nx-select"
-              value={serviceId}
-              onChange={(e) => setServiceId(e.target.value)}
-              required
-            >
-              {services.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.title}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="nx-field">
-            <label className="nx-label" htmlFor="req-desc">
-              Description
-            </label>
-            <textarea
-              id="req-desc"
-              className="nx-textarea"
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              required
-            />
-          </div>
-
-          <div className="nx-grid-2">
-            <div className="nx-field">
-              <label className="nx-label" htmlFor="req-budget">
-                Estimated budget (NGN)
-              </label>
-              <input
-                id="req-budget"
-                type="number"
-                min="0"
-                step="0.01"
-                className="nx-input"
-                value={budget}
-                onChange={(e) => setBudget(e.target.value)}
-              />
-            </div>
-
-            <div className="nx-field">
-              <label className="nx-label" htmlFor="req-deadline">
-                Preferred deadline
-              </label>
-              <input
-                id="req-deadline"
-                type="date"
-                className="nx-input"
-                value={deadline}
-                onChange={(e) => setDeadline(e.target.value)}
-              />
-            </div>
-          </div>
-
-          <div className="nx-field">
-            <label className="nx-label" htmlFor="req-file">
-              Supporting files (optional — can also be uploaded later)
-            </label>
-            <input
-              id="req-file"
-              type="file"
-              onChange={(e) => setFile(e.target.files?.[0] || null)}
-            />
-          </div>
-
-          <Button type="submit" disabled={submitting}>
-            {submitting ? 'Submitting...' : 'Submit Request'}
-          </Button>
-        </form>
-      </Card>
+      </div>
     </div>
   );
 }
@@ -325,9 +306,9 @@ export function formatRequestStatus(status) {
   const map = {
     request_submitted: 'Submitted',
     submitted: 'Submitted',
-    pending_for_approval: 'Pending for Approval',
-    pending_approval: 'Pending for Approval',
-    in_review: 'Pending for Approval',
+    pending_for_approval: 'Under review',
+    pending_approval: 'Under review',
+    in_review: 'Under review',
     seen: 'Seen',
     approved: 'Approved',
     rejected: 'Rejected',

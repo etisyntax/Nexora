@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Button, Card, DataTable, StatCard, StatusPill } from '../../components/ui/Primitives';
+import { Button, Card, DataTable, PageHeader, StatCard, StatusPill } from '../../components/ui/Primitives';
 import { useAuth } from '../../context/AuthContext';
 import { supabase } from '../../lib/supabase';
 import { formatDate, formatNaira } from '../../lib/formatters';
@@ -90,7 +90,7 @@ export function ClientInvoicesPage() {
     setSubmitting(false);
     submittingRef.current = false;
     setSuccessMsg(
-      `Payment submitted for ${targetInvoice.invoice_number}. Admin will verify shortly.`
+      `Payment for ${targetInvoice.invoice_number} sent for verification.`
     );
     await loadInvoices();
   };
@@ -100,13 +100,13 @@ export function ClientInvoicesPage() {
   const totalBalance = Math.max(totalBilled - totalPaid, 0);
 
   const columns = [
-    { key: 'invoice', label: 'Invoice', render: (i) => i.invoice_number },
-    { key: 'project', label: 'Project', render: (i) => i.projects?.title || '—' },
-    { key: 'amount', label: 'Amount', render: (i) => formatNaira(i.amount_due) },
+    { key: 'invoice', label: 'Invoice', render: (i) => <strong className="nx-ref">{i.invoice_number}</strong> },
+    { key: 'project', label: 'Project', render: (i) => i.projects?.title || <span className="nx-small">Not linked</span> },
+    { key: 'amount', label: 'Amount', render: (i) => <span className="nx-money">{formatNaira(i.amount_due)}</span> },
     {
       key: 'balance',
       label: 'Balance',
-      render: (i) => formatNaira(Math.max(Number(i.amount_due) - Number(i.amount_paid), 0)),
+      render: (i) => <span className="nx-money">{formatNaira(Math.max(Number(i.amount_due) - Number(i.amount_paid), 0))}</span>,
     },
     { key: 'due', label: 'Due', render: (i) => formatDate(i.due_date) },
     { key: 'status', label: 'Status', render: (i) => <StatusPill status={i.effective_status} /> },
@@ -119,14 +119,13 @@ export function ClientInvoicesPage() {
         }
         const isPending = pendingInvoiceIds.has(i.id);
         return (
-          <Button
-            size="sm"
-            variant="primary"
-            disabled={isPending || submitting}
-            onClick={() => openPaymentForm(i)}
-          >
-            {isPending ? 'Pending Verification' : 'Submit Payment'}
-          </Button>
+          isPending ? (
+            <span className="nx-pill nx-pill-pending">Verifying</span>
+          ) : (
+            <Button size="sm" variant="accent" disabled={submitting} onClick={() => openPaymentForm(i)}>
+              Pay
+            </Button>
+          )
         );
       },
     },
@@ -134,91 +133,87 @@ export function ClientInvoicesPage() {
 
   return (
     <div className="nx-stack-lg">
-      <h1 style={{ margin: 0 }}>Invoices &amp; payments</h1>
-      <div className="nx-grid-3">
-        <StatCard label="Total billed" value={formatNaira(totalBilled)} />
-        <StatCard label="Paid" value={formatNaira(totalPaid)} />
-        <StatCard label="Balance" value={formatNaira(totalBalance)} />
+      <PageHeader title="Invoices and payments" description="Every milestone invoice, in Naira." />
+
+      <div className="pt-stats">
+        <StatCard money label="Total billed" value={formatNaira(totalBilled)} />
+        <StatCard money label="Paid" value={formatNaira(totalPaid)} />
+        <StatCard money tone="dark" label="Balance" value={formatNaira(totalBalance)} />
       </div>
 
       {errorMsg && <div className="nx-alert nx-alert-error">{errorMsg}</div>}
       {successMsg && <div className="nx-alert nx-alert-success">{successMsg}</div>}
 
-      <DataTable columns={columns} rows={invoices} emptyTitle="No invoices found" />
+      <div className="pt-split">
+        <div className="pt-main">
+          <DataTable columns={columns} rows={invoices} emptyTitle="No invoices yet" />
+        </div>
 
-      {activeInvoice && (
-        <Card className="nx-stack-md" style={{ maxWidth: 520 }}>
-          <div className="nx-row-between">
-            <h2 className="nx-card-title" style={{ margin: 0 }}>
-              Submit payment — {activeInvoice.invoice_number}
-            </h2>
-            <Button
-              size="sm"
-              variant="ghost"
-              disabled={submitting}
-              onClick={() => setActiveInvoice(null)}
-            >
-              Close
-            </Button>
-          </div>
-
-          <form onSubmit={handlePaymentSubmit} className="nx-stack-md">
-            <div className="nx-field">
-              <label className="nx-label" htmlFor="pay-amount">
-                Amount paid (NGN)
-              </label>
-              <input
-                id="pay-amount"
-                type="number"
-                min="1"
-                step="0.01"
-                className="nx-input"
-                value={amount}
-                onChange={(e) => setAmount(e.target.value)}
-                disabled={submitting}
-                required
-              />
+        {activeInvoice && (
+          <Card className="pt-side nx-stack-md" style={{ borderColor: 'var(--nx-text)' }}>
+            <div className="nx-row-between" style={{ alignItems: 'flex-start' }}>
+              <div>
+                <div className="nx-small">Paying</div>
+                <h2 className="nx-card-title nx-ref" style={{ margin: 0 }}>{activeInvoice.invoice_number}</h2>
+              </div>
+              <Button size="sm" variant="ghost" disabled={submitting} onClick={() => setActiveInvoice(null)}>
+                Close
+              </Button>
             </div>
 
-            <div className="nx-field">
-              <label className="nx-label" htmlFor="pay-method">
-                Payment method
-              </label>
-              <select
-                id="pay-method"
-                className="nx-select"
-                value={paymentMethod}
-                onChange={(e) => setPaymentMethod(e.target.value)}
-                disabled={submitting}
-              >
-                <option value="bank_transfer">Bank Transfer</option>
-                <option value="card">Card</option>
-                <option value="other">Other</option>
-              </select>
-            </div>
+            <form onSubmit={handlePaymentSubmit} className="nx-stack-md">
+              <div className="nx-field">
+                <label className="nx-label" htmlFor="pay-amount">Amount paid (₦)</label>
+                <input
+                  id="pay-amount"
+                  type="number"
+                  min="1"
+                  step="0.01"
+                  className="nx-input nx-money"
+                  value={amount}
+                  onChange={(e) => setAmount(e.target.value)}
+                  disabled={submitting}
+                  required
+                />
+              </div>
 
-            <div className="nx-field">
-              <label className="nx-label" htmlFor="pay-ref">
-                Transfer / transaction reference
-              </label>
-              <input
-                id="pay-ref"
-                type="text"
-                className="nx-input"
-                placeholder="e.g. NIP-983746251"
-                value={reference}
-                onChange={(e) => setReference(e.target.value)}
-                disabled={submitting}
-                required
-              />
-            </div>
+              <div className="nx-field">
+                <label className="nx-label" htmlFor="pay-method">Payment method</label>
+                <select
+                  id="pay-method"
+                  className="nx-select"
+                  value={paymentMethod}
+                  onChange={(e) => setPaymentMethod(e.target.value)}
+                  disabled={submitting}
+                >
+                  <option value="bank_transfer">Bank transfer</option>
+                  <option value="card">Card</option>
+                  <option value="other">Other</option>
+                </select>
+              </div>
 
-            <Button type="submit" disabled={submitting || pendingInvoiceIds.has(activeInvoice.id)}>
-              {submitting ? 'Submitting...' : 'Confirm Payment Submission'}
-            </Button>
-          </form>
-        </Card>
-      )}
+              <div className="nx-field">
+                <label className="nx-label" htmlFor="pay-ref">Transfer reference</label>
+                <input
+                  id="pay-ref"
+                  type="text"
+                  className="nx-input nx-ref"
+                  placeholder="e.g. NIP-983746251"
+                  value={reference}
+                  onChange={(e) => setReference(e.target.value)}
+                  disabled={submitting}
+                  required
+                />
+              </div>
+
+              <Button type="submit" disabled={submitting || pendingInvoiceIds.has(activeInvoice.id)}>
+                {submitting ? 'Sending...' : 'Submit for verification'}
+              </Button>
+              <span className="nx-small">An admin confirms the transfer, then the invoice is marked paid.</span>
+            </form>
+          </Card>
+        )}
+      </div>
     </div>
   );
 }

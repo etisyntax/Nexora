@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Button, Card } from '../../components/ui/Primitives';
+import { Button, Card, PageHeader } from '../../components/ui/Primitives';
+import { PasswordInput } from '../../components/ui/PasswordInput';
 import { useAuth } from '../../context/AuthContext';
 import { supabase } from '../../lib/supabase';
 
@@ -12,6 +13,10 @@ export function ProfileSettingsPage() {
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [savedMsg, setSavedMsg] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [pwSaving, setPwSaving] = useState(false);
+  const [pwMsg, setPwMsg] = useState({ type: '', text: '' });
 
   useEffect(() => {
     if (profile) {
@@ -74,109 +79,114 @@ export function ProfileSettingsPage() {
     setSavedMsg('Profile updated.');
   };
 
-  return (
-    <div className="nx-stack-lg" style={{ maxWidth: 600 }}>
-      <h1 style={{ margin: 0 }}>Profile settings</h1>
+  const handlePasswordChange = async (e) => {
+    e.preventDefault();
+    setPwMsg({ type: '', text: '' });
+    if (newPassword.length < 6) {
+      setPwMsg({ type: 'error', text: 'Password must be at least 6 characters.' });
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setPwMsg({ type: 'error', text: 'Passwords do not match.' });
+      return;
+    }
+    setPwSaving(true);
+    const { error } = await supabase.auth.updateUser({ password: newPassword });
+    setPwSaving(false);
+    if (error) {
+      setPwMsg({ type: 'error', text: error.message });
+      return;
+    }
+    setNewPassword('');
+    setConfirmPassword('');
+    setPwMsg({ type: 'success', text: 'Password updated.' });
+  };
 
-      <Card className="nx-stack-md">
-        <div className="nx-row">
-          {profile?.avatar_url ? (
-            <img
-              src={profile.avatar_url}
-              alt={fullName || 'Avatar'}
-              style={{ width: 52, height: 52, borderRadius: '50%', objectFit: 'cover' }}
-            />
+  const previewUrl = avatarFile ? URL.createObjectURL(avatarFile) : profile?.avatar_url;
+  const roleLabel = { client: 'Client', employee: 'Developer', admin: 'Admin' }[profile?.role] || 'Member';
+
+  return (
+    <div className="nx-stack-lg">
+      <PageHeader title="Profile" />
+
+      <div className="pt-split">
+        <Card className="nx-stack-md" style={{ flex: '1 1 260px', alignItems: 'center', textAlign: 'center', padding: '32px 24px' }}>
+          {previewUrl ? (
+            <img src={previewUrl} alt={fullName || 'Your photo'} className="pt-avatar-lg" style={{ objectFit: 'cover' }} />
           ) : (
-            <div
-              style={{
-                width: 52,
-                height: 52,
-                borderRadius: '50%',
-                background: 'var(--nx-dark)',
-                color: 'var(--nx-text-on-dark)',
-                display: 'grid',
-                placeItems: 'center',
-                fontWeight: 700,
-              }}
-            >
-              {initials}
-            </div>
+            <div className="pt-avatar-lg" aria-hidden="true">{initials}</div>
           )}
           <div>
-            <label className="nx-label" htmlFor="avatar-upload">
-              Upload avatar
-            </label>
+            <div className="nx-card-title" style={{ margin: 0 }}>{profile?.full_name || 'Your name'}</div>
+            <div className="nx-small">
+              {roleLabel}
+              {profile?.company_name ? ` · ${profile.company_name}` : ''}
+            </div>
+          </div>
+          <label className="nx-btn nx-btn-secondary" htmlFor="avatar-upload" style={{ cursor: 'pointer' }}>
+            {avatarFile ? 'Change photo' : 'Upload photo'}
             <input
               id="avatar-upload"
               type="file"
               accept="image/*"
+              style={{ position: 'absolute', width: 1, height: 1, opacity: 0 }}
               onChange={(e) => setAvatarFile(e.target.files?.[0] || null)}
             />
-          </div>
+          </label>
+          <span className="nx-small">{avatarFile ? 'Save changes to keep it.' : 'Square images work best.'}</span>
+        </Card>
+
+        <div className="nx-stack-md" style={{ flex: '3 1 440px', minWidth: 0 }}>
+          <Card className="nx-stack-md">
+            <h2 className="nx-card-title" style={{ margin: 0 }}>Personal details</h2>
+            {errorMsg && <div className="nx-alert nx-alert-error">{errorMsg}</div>}
+            {savedMsg && <div className="nx-alert nx-alert-success">{savedMsg}</div>}
+            <form onSubmit={handleSave} className="nx-stack-md">
+              <div className="pt-pair">
+                <div className="nx-field">
+                  <label className="nx-label" htmlFor="prof-name">Full name</label>
+                  <input id="prof-name" type="text" className="nx-input" value={fullName} onChange={(e) => setFullName(e.target.value)} required />
+                </div>
+                <div className="nx-field">
+                  <label className="nx-label" htmlFor="prof-phone">Phone number</label>
+                  <input id="prof-phone" type="tel" className="nx-input" value={phone} onChange={(e) => setPhone(e.target.value)} />
+                </div>
+                <div className="nx-field">
+                  <label className="nx-label" htmlFor="prof-company">Company</label>
+                  <input id="prof-company" type="text" className="nx-input" value={companyName} onChange={(e) => setCompanyName(e.target.value)} />
+                </div>
+                <div className="nx-field">
+                  <label className="nx-label" htmlFor="prof-email">Email address</label>
+                  <input id="prof-email" type="email" className="nx-input" value={profile?.email || user?.email || ''} disabled />
+                </div>
+              </div>
+              <div>
+                <Button type="submit" disabled={saving}>{saving ? 'Saving...' : 'Save changes'}</Button>
+              </div>
+            </form>
+          </Card>
+
+          <Card className="nx-stack-md">
+            <h2 className="nx-card-title" style={{ margin: 0 }}>Password</h2>
+            {pwMsg.text && <div className={`nx-alert nx-alert-${pwMsg.type}`}>{pwMsg.text}</div>}
+            <form onSubmit={handlePasswordChange} className="nx-stack-md">
+              <div className="pt-pair">
+                <div className="nx-field">
+                  <label className="nx-label" htmlFor="prof-pw">New password</label>
+                  <PasswordInput id="prof-pw" autoComplete="new-password" minLength={6} value={newPassword} onChange={(e) => setNewPassword(e.target.value)} />
+                </div>
+                <div className="nx-field">
+                  <label className="nx-label" htmlFor="prof-pw2">Confirm new password</label>
+                  <PasswordInput id="prof-pw2" autoComplete="new-password" minLength={6} value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} />
+                </div>
+              </div>
+              <div>
+                <Button type="submit" variant="secondary" disabled={pwSaving}>{pwSaving ? 'Updating...' : 'Update password'}</Button>
+              </div>
+            </form>
+          </Card>
         </div>
-
-        {errorMsg && <div className="nx-alert nx-alert-error">{errorMsg}</div>}
-        {savedMsg && <div className="nx-alert nx-alert-success">{savedMsg}</div>}
-
-        <form onSubmit={handleSave} className="nx-stack-md">
-          <div className="nx-field">
-            <label className="nx-label" htmlFor="prof-name">
-              Full name
-            </label>
-            <input
-              id="prof-name"
-              type="text"
-              className="nx-input"
-              value={fullName}
-              onChange={(e) => setFullName(e.target.value)}
-              required
-            />
-          </div>
-
-          <div className="nx-field">
-            <label className="nx-label" htmlFor="prof-phone">
-              Phone number
-            </label>
-            <input
-              id="prof-phone"
-              type="tel"
-              className="nx-input"
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-            />
-          </div>
-
-          <div className="nx-field">
-            <label className="nx-label" htmlFor="prof-company">
-              Company name
-            </label>
-            <input
-              id="prof-company"
-              type="text"
-              className="nx-input"
-              value={companyName}
-              onChange={(e) => setCompanyName(e.target.value)}
-            />
-          </div>
-
-          <div className="nx-field">
-            <label className="nx-label" htmlFor="prof-email">
-              Email address
-            </label>
-            <input
-              id="prof-email"
-              type="email"
-              className="nx-input"
-              value={profile?.email || user?.email || ''}
-              disabled
-            />
-          </div>
-
-          <Button type="submit" disabled={saving}>
-            {saving ? 'Saving...' : 'Save Changes'}
-          </Button>
-        </form>
-      </Card>
+      </div>
     </div>
   );
 }

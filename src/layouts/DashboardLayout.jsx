@@ -106,7 +106,7 @@ export function DashboardLayout({ portalTitle, navItems }) {
 
   return (
     <div className="nx-dash-shell">
-      <aside className="nx-sidebar">
+      <aside className={`nx-sidebar ${mobileMenuOpen ? 'is-open' : ''}`}>
         <div className="nx-stack-md">
           <div className="nx-row-between" style={{ padding: '4px 8px' }}>
             <div>
@@ -122,7 +122,9 @@ export function DashboardLayout({ portalTitle, navItems }) {
               onClick={() => setMobileMenuOpen((prev) => !prev)}
               aria-label="Toggle navigation menu"
             >
-              {mobileMenuOpen ? 'Close' : 'Menu'}
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                {mobileMenuOpen ? <path d="M18 6 6 18M6 6l12 12" /> : <path d="M4 7h16M4 12h16M4 17h16" />}
+              </svg>
             </button>
           </div>
 
@@ -143,7 +145,7 @@ export function DashboardLayout({ portalTitle, navItems }) {
         </div>
 
         <div
-          className="nx-stack-sm"
+          className="nx-stack-sm nx-sidebar-foot"
           style={{ borderTop: '1px solid rgba(255,255,255,0.1)', paddingTop: 14 }}
         >
           <Link to="/" className="nx-side-link" style={{ fontSize: '0.86rem' }}>
@@ -163,7 +165,7 @@ export function DashboardLayout({ portalTitle, navItems }) {
           </div>
 
           <div className="nx-row" style={{ gap: 12 }}>
-            <div className="nx-user-chip">
+            <Link to={role ? `/${role}/profile` : '/'} className="nx-user-chip" aria-label="Your profile">
               <span className="nx-user-avatar">{initials}</span>
               <div>
                 <div style={{ fontSize: '0.85rem', fontWeight: 700, lineHeight: 1.2 }}>
@@ -179,7 +181,7 @@ export function DashboardLayout({ portalTitle, navItems }) {
                   {role || 'member'}
                 </div>
               </div>
-            </div>
+            </Link>
 
           </div>
         </header>

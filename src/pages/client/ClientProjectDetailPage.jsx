@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { useParams } from 'react-router-dom';
-import { Button, Card, StatusPill } from '../../components/ui/Primitives';
+import { Link, useParams } from 'react-router-dom';
+import { Button, Card, FileDrop, PageHeader, Progress, StatusPill } from '../../components/ui/Primitives';
 import { useAuth } from '../../context/AuthContext';
 import { supabase } from '../../lib/supabase';
 import { formatDate } from '../../lib/formatters';
@@ -91,7 +91,7 @@ export function ClientProjectDetailPage() {
     }
 
     setUploadFile(null);
-    setFeedback('Document uploaded to project.');
+    setFeedback('File uploaded.');
     await loadProject();
   };
 
@@ -122,7 +122,7 @@ export function ClientProjectDetailPage() {
     });
 
     setApproving(false);
-    setFeedback('Work approved and project marked as completed.');
+    setFeedback('Approved. The project is now complete.');
     await loadProject();
   };
 
@@ -159,168 +159,200 @@ export function ClientProjectDetailPage() {
     })
     .filter(Boolean);
 
+  const latestHandover = handoverItems[0];
+  const otherHandovers = handoverItems.slice(1);
+  const isDone = project.status === 'completed';
+
   return (
     <div className="nx-stack-lg">
-      <div className="nx-row-between">
-        <div>
-          <h1 style={{ margin: 0 }}>{project.title}</h1>
-          <div className="nx-row" style={{ marginTop: 6, flexWrap: 'wrap' }}>
+      <PageHeader
+        crumb={<><Link to="/client/projects">My projects</Link> / {project.title}</>}
+        title={
+          <span style={{ display: 'inline-flex', flexWrap: 'wrap', alignItems: 'center', gap: 12 }}>
+            {project.title}
             <StatusPill status={project.status} />
-            {project.services?.title && (
-              <span className="nx-small">Service: {project.services.title}</span>
-            )}
-            <span className="nx-small">{project.progress_percent}% complete</span>
-            <span className="nx-small">Deadline: {formatDate(project.deadline)}</span>
-          </div>
-        </div>
-        {project.status !== 'completed' && (
-          <Button variant="primary" disabled={approving} onClick={handleApproveWork}>
-            {approving ? 'Approving...' : 'Approve Work'}
-          </Button>
-        )}
+          </span>
+        }
+        description={[
+          project.services?.title,
+          project.deadline ? `Target ${formatDate(project.deadline)}` : null,
+        ]
+          .filter(Boolean)
+          .join(' · ')}
+        actions={
+          !isDone && !latestHandover ? (
+            <Button variant="secondary" disabled={approving} onClick={handleApproveWork}>
+              {approving ? 'Approving...' : 'Approve work'}
+            </Button>
+          ) : null
+        }
+      />
+
+      <div style={{ maxWidth: 420 }}>
+        <Progress value={project.progress_percent} />
       </div>
 
       {errorMsg && <div className="nx-alert nx-alert-error">{errorMsg}</div>}
       {feedback && <div className="nx-alert nx-alert-success">{feedback}</div>}
 
-      <Card className="nx-stack-md">
-        <h2 className="nx-card-title">Deliverables &amp; handover</h2>
+      <div className="pt-split">
+        <div className="pt-main nx-stack-md">
+          {latestHandover && (
+            <Card className="pt-card-dark nx-stack-md">
+              <div className="nx-row-between" style={{ flexWrap: 'wrap' }}>
+                <h2 className="nx-card-title" style={{ margin: 0 }}>
+                  {isDone ? 'Handover' : 'Handover is ready for you'}
+                </h2>
+                <span className="nx-small">{formatDate(latestHandover.createdAt)}</span>
+              </div>
+              {latestHandover.link && (
+                <div className="pt-dark-field">
+                  <span className="pt-dark-label">Link</span>
+                  <a href={normalizeUrl(latestHandover.link)} target="_blank" rel="noopener noreferrer" className="nx-ref" style={{ color: 'var(--nx-accent)', wordBreak: 'break-all' }}>
+                    {latestHandover.link}
+                  </a>
+                </div>
+              )}
+              {latestHandover.note && (
+                <div className="pt-dark-field">
+                  <span className="pt-dark-label">Notes</span>
+                  <span style={{ whiteSpace: 'pre-line' }}>{latestHandover.note}</span>
+                </div>
+              )}
+              {latestHandover.fileName && (
+                <div className="pt-dark-field">
+                  <span className="pt-dark-label">Attached file</span>
+                  <span>{latestHandover.fileName}</span>
+                </div>
+              )}
+              {!isDone && (
+                <div className="nx-row" style={{ flexWrap: 'wrap' }}>
+                  <Button variant="accent" disabled={approving} onClick={handleApproveWork}>
+                    {approving ? 'Approving...' : 'Approve work'}
+                  </Button>
+                  <span className="nx-small">Happy with it? Approving completes the project.</span>
+                </div>
+              )}
+            </Card>
+          )}
 
-        {handoverItems.length === 0 && deliverableFiles.length === 0 ? (
-          <p className="nx-muted" style={{ margin: 0 }}>
-            Links, builds, work logs, and handover files will appear here as your team delivers them.
-          </p>
-        ) : (
-          <div className="nx-stack-md">
-            {handoverItems.map((item) => {
-              const href = normalizeUrl(item.link);
-              return (
-                <div
-                  key={item.id}
-                  className="nx-stack-sm"
-                  style={{
-                    padding: '12px 14px',
-                    borderRadius: 10,
-                    background: 'var(--nx-bg)',
-                    border: '1px solid var(--nx-border)',
-                  }}
-                >
-                  <div className="nx-row-between">
-                    <strong>{item.serviceTitle || 'Project Handover'}</strong>
-                    <span className="nx-small">{formatDate(item.createdAt)}</span>
-                  </div>
-                  {item.note && <div style={{ fontSize: '0.92rem' }}>{item.note}</div>}
-                  {item.link && (
-                    <div className="nx-row-between nx-small">
-                      <span>{item.link}</span>
-                      {href && (
-                        <a href={href} target="_blank" rel="noopener noreferrer">
-                          Open link →
+          {(otherHandovers.length > 0 || deliverableFiles.length > 0) && (
+            <Card className="nx-stack-sm">
+              <h2 className="nx-card-title" style={{ margin: 0 }}>Deliverables</h2>
+              <div className="pt-list">
+                {otherHandovers.map((item) => (
+                  <div key={item.id} className="pt-list-item" style={{ alignItems: 'flex-start' }}>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div className="pt-list-title">{item.serviceTitle || 'Earlier handover'}</div>
+                      {item.note && <div className="pt-list-meta">{item.note}</div>}
+                      {item.link && (
+                        <a href={normalizeUrl(item.link)} target="_blank" rel="noopener noreferrer" className="nx-small" style={{ wordBreak: 'break-all' }}>
+                          {item.link}
                         </a>
                       )}
                     </div>
-                  )}
-                  {item.fileName && (
-                    <div className="nx-small">Attached file: {item.fileName}</div>
-                  )}
-                </div>
-              );
-            })}
-
-            {deliverableFiles.map((f) => (
-              <div key={f.id} className="nx-row-between">
-                <div>
-                  <strong>{f.file_name}</strong>
-                  <div className="nx-small">Deliverable file</div>
-                </div>
-                <Button size="sm" variant="primary" onClick={() => handleDownload(f.storage_path)}>
-                  Download
-                </Button>
-              </div>
-            ))}
-          </div>
-        )}
-      </Card>
-
-      <div className="nx-grid-2">
-        <Card className="nx-stack-md">
-          <h2 className="nx-card-title">Milestones &amp; updates</h2>
-          {updates.length === 0 ? (
-            <p className="nx-muted">No updates posted yet.</p>
-          ) : (
-            updates.map((u) => {
-              const parsed = parseHandoverNote(u.note);
-              const displayText = parsed
-                ? parsed.note || `Handover submitted (${parsed.link || parsed.fileName || 'update'})`
-                : u.note;
-
-              return (
-                <div key={u.id}>
-                  <strong>{displayText}</strong>
-                  <div className="nx-small">
-                    {u.new_status.replace(/_/g, ' ')} • {u.progress_percent}% •{' '}
-                    {formatDate(u.created_at)}
+                    <span className="nx-small">{formatDate(item.createdAt)}</span>
                   </div>
-                </div>
-              );
-            })
-          )}
-        </Card>
-
-        <Card className="nx-stack-md">
-          <h2 className="nx-card-title">Files</h2>
-          {files.length === 0 ? (
-            <p className="nx-muted">No files attached yet.</p>
-          ) : (
-            files.map((f) => (
-              <div key={f.id} className="nx-row-between">
-                <span>{f.file_name}</span>
-                <Button size="sm" variant="secondary" onClick={() => handleDownload(f.storage_path)}>
-                  Download
-                </Button>
+                ))}
+                {deliverableFiles.map((f) => (
+                  <div key={f.id} className="pt-list-item">
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div className="pt-list-title">{f.file_name}</div>
+                      <div className="pt-list-meta">Deliverable</div>
+                    </div>
+                    <Button size="sm" variant="primary" onClick={() => handleDownload(f.storage_path)}>
+                      Download
+                    </Button>
+                  </div>
+                ))}
               </div>
-            ))
+            </Card>
           )}
 
-          <form onSubmit={handleClientFileUpload} className="nx-stack-sm" style={{ paddingTop: 8 }}>
-            <label className="nx-label" htmlFor="client-proj-file">
-              Upload proposal, roadmap, or reference file
-            </label>
-            <div className="nx-row">
-              <input
-                id="client-proj-file"
-                type="file"
-                onChange={(e) => setUploadFile(e.target.files?.[0] || null)}
-                required
-              />
-              <Button type="submit" size="sm" variant="secondary" disabled={uploading || !uploadFile}>
-                {uploading ? 'Uploading...' : 'Upload'}
-              </Button>
-            </div>
-          </form>
-        </Card>
-      </div>
-
-      <Card className="nx-stack-md">
-        <h2 className="nx-card-title">Messages</h2>
-        <div className="nx-stack-sm">
-          {messages.map((m) => (
-            <div key={m.id}>
-              <strong>{m.profiles?.full_name || 'Member'}:</strong> {m.body}
-            </div>
-          ))}
+          <Card className="nx-stack-sm">
+            <h2 className="nx-card-title" style={{ margin: 0 }}>Updates</h2>
+            {updates.length === 0 ? (
+              <p className="nx-muted" style={{ margin: 0 }}>No updates yet.</p>
+            ) : (
+              <div className="pt-timeline">
+                {updates.map((u) => {
+                  const parsed = parseHandoverNote(u.note);
+                  const text = parsed ? parsed.note || 'Handover sent' : u.note;
+                  return (
+                    <div key={u.id} className="pt-tl-item">
+                      <span className={`pt-tl-dot ${u.new_status === 'completed' ? 'is-done' : ''}`} aria-hidden="true" />
+                      <div style={{ minWidth: 0 }}>
+                        <div className="pt-list-title" style={{ fontSize: '0.92rem' }}>{text || 'Progress update'}</div>
+                        <div className="pt-list-meta">
+                          {String(u.new_status || '').replace(/_/g, ' ')} · <span className="nx-money">{u.progress_percent}%</span> · {formatDate(u.created_at)}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </Card>
         </div>
-        <form onSubmit={handleSendMessage} className="nx-row">
-          <input
-            type="text"
-            className="nx-input"
-            placeholder="Reply..."
-            value={replyText}
-            onChange={(e) => setReplyText(e.target.value)}
-          />
-          <Button type="submit">Send</Button>
-        </form>
-      </Card>
+
+        <div className="pt-side nx-stack-md">
+          <Card className="nx-stack-sm" style={{ padding: 0, overflow: 'hidden' }}>
+            <div style={{ padding: '20px 22px 4px' }}>
+              <h2 className="nx-card-title" style={{ margin: 0 }}>Messages</h2>
+            </div>
+            <div className="pt-chat">
+              {messages.length === 0 ? (
+                <p className="nx-small" style={{ margin: 0 }}>No messages yet. Say hello to your developer.</p>
+              ) : (
+                messages.map((m) => (
+                  <div key={m.id} className={`pt-bubble ${m.sender_id === user?.id ? 'is-mine' : ''}`}>
+                    {m.body}
+                    <small>
+                      {m.sender_id === user?.id ? 'You' : m.profiles?.full_name || 'Team'} · {formatDate(m.created_at)}
+                    </small>
+                  </div>
+                ))
+              )}
+            </div>
+            <form onSubmit={handleSendMessage} className="pt-chat-form">
+              <input
+                type="text"
+                className="nx-input"
+                aria-label="Write a message"
+                placeholder="Write a message"
+                value={replyText}
+                onChange={(e) => setReplyText(e.target.value)}
+              />
+              <Button type="submit">Send</Button>
+            </form>
+          </Card>
+
+          <Card className="nx-stack-sm">
+            <h2 className="nx-card-title" style={{ margin: 0 }}>Files</h2>
+            {files.length === 0 ? (
+              <p className="nx-small" style={{ margin: 0 }}>No files yet.</p>
+            ) : (
+              <div className="pt-list">
+                {files.map((f) => (
+                  <div key={f.id} className="pt-list-item">
+                    <span className="pt-file-badge" aria-hidden="true">{(f.file_name.split('.').pop() || 'file').slice(0, 4).toUpperCase()}</span>
+                    <span className="pt-list-title" style={{ flex: 1, minWidth: 0, wordBreak: 'break-all', fontSize: '0.88rem' }}>{f.file_name}</span>
+                    <Button size="sm" variant="ghost" onClick={() => handleDownload(f.storage_path)}>
+                      Download
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            )}
+            <form onSubmit={handleClientFileUpload} className="nx-stack-sm" style={{ paddingTop: 8 }}>
+              <FileDrop id="client-proj-file" file={uploadFile} onChange={setUploadFile} required />
+              <Button type="submit" variant="secondary" disabled={uploading || !uploadFile}>
+                {uploading ? 'Uploading...' : 'Upload file'}
+              </Button>
+            </form>
+          </Card>
+        </div>
+      </div>
     </div>
   );
 }

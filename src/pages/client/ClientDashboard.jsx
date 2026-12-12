@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Button, Card, StatCard, StatusPill } from '../../components/ui/Primitives';
+import { Button, Card, Progress, StatCard, StatusPill } from '../../components/ui/Primitives';
 import { useAuth } from '../../context/AuthContext';
 import { supabase } from '../../lib/supabase';
 import { formatDate, formatNaira } from '../../lib/formatters';
@@ -63,167 +63,124 @@ export function ClientDashboard() {
   const fallbackUpdates = [
     ...invoices.slice(0, 2).map((inv) => ({
       id: `inv-${inv.id}`,
-      title: `Invoice ${inv.invoice_number} — ${inv.effective_status}`,
-      message: `${formatNaira(inv.amount_due)}${inv.due_date ? ` • Due ${formatDate(inv.due_date)}` : ''}`,
+      title: `Invoice ${inv.invoice_number}: ${String(inv.effective_status || '').replace(/_/g, ' ')}`,
+      message: `${formatNaira(inv.amount_due)}${inv.due_date ? ` · Due ${formatDate(inv.due_date)}` : ''}`,
     })),
     ...projects.slice(0, 2).map((proj) => ({
       id: `proj-${proj.id}`,
-      title: `${proj.title} (${proj.status})`,
+      title: proj.title,
       message: `${proj.progress_percent || 0}% complete`,
     })),
   ].slice(0, 4);
 
   const recentUpdates = notifications.length > 0 ? notifications : fallbackUpdates;
 
+  const firstName = (profile?.full_name || 'there').split(' ')[0];
+  const nextDue = invoices
+    .filter(
+      (inv) =>
+        !['paid', 'cancelled'].includes(inv.effective_status) &&
+        inv.due_date &&
+        Number(inv.amount_due || 0) - Number(inv.amount_paid || 0) > 0
+    )
+    .sort((a, b) => new Date(a.due_date) - new Date(b.due_date))[0];
+  const today = new Date().toLocaleDateString('en-NG', { weekday: 'long', day: 'numeric', month: 'long' });
+
   return (
     <div className="nx-stack-lg">
-      <div className="nx-row-between">
+      <div className="pt-head">
         <div>
-          <h1 style={{ margin: 0 }}>
-            Welcome back, {(profile?.full_name || 'there').split(' ')[0]}
-          </h1>
-          <p className="nx-muted" style={{ margin: '4px 0 0' }}>
-            Track active builds, review deliverables, and manage your Naira invoices.
-          </p>
+          <div className="nx-small">{today}</div>
+          <h1 style={{ marginTop: 4 }}>Welcome back, {firstName}</h1>
         </div>
         <div className="nx-row" style={{ flexWrap: 'wrap' }}>
           <Link to="/client/invoices">
-            <Button variant="secondary" size="sm">
-              Billing &amp; Invoices
-            </Button>
+            <Button variant="secondary">Billing</Button>
           </Link>
           <Link to="/client/requests">
-            <Button variant="primary" size="sm">
-              New Project Request
-            </Button>
+            <Button variant="accent">New project request</Button>
           </Link>
         </div>
       </div>
 
-      {/* Summary Strip */}
-      <div className="nx-grid-4">
-        <StatCard label="Active projects" value={projects.length} />
-        <StatCard label="Pending requests" value={requestsCount} />
+      {nextDue && (
+        <div className={`pt-banner ${nextDue.effective_status === 'overdue' ? 'is-danger' : ''}`}>
+          <span>
+            <strong className="nx-ref">{nextDue.invoice_number}</strong> for{' '}
+            <span className="nx-money">{formatNaira(Number(nextDue.amount_due || 0) - Number(nextDue.amount_paid || 0))}</span>{' '}
+            {nextDue.effective_status === 'overdue' ? 'is overdue.' : `is due ${formatDate(nextDue.due_date)}.`}
+          </span>
+          <Link to="/client/invoices">
+            <Button variant="primary" size="sm">Pay now</Button>
+          </Link>
+        </div>
+      )}
+
+      <div className="pt-stats">
         <StatCard
+          tone="dark"
+          money
           label="Outstanding balance"
           value={formatNaira(outstandingBalance)}
-          helper={overdueCount > 0 ? `${overdueCount} overdue` : 'All current'}
+          helper={overdueCount > 0 ? `${overdueCount} overdue` : 'Nothing overdue'}
         />
+        <StatCard label="Active projects" value={projects.length} />
+        <StatCard label="Pending requests" value={requestsCount} />
         <StatCard label="Unread updates" value={unreadCount} />
       </div>
 
-      {/* Main Split: Active Build Tracker + Invoices & Recent Activity */}
-      <div className="nx-grid-2">
-        <Card className="nx-stack-md">
-          <div className="nx-row-between">
-            <h2 className="nx-card-title" style={{ margin: 0 }}>
-              Project delivery tracker
-            </h2>
-            {projects.length > 0 && (
-              <Link to="/client/projects" className="nx-small">
-                All projects
-              </Link>
-            )}
+      <div className="pt-split">
+        <Card className="pt-main nx-stack-sm">
+          <div className="pt-card-head">
+            <h2 className="nx-card-title" style={{ margin: 0 }}>Your builds</h2>
+            {projects.length > 0 && <Link to="/client/projects">All projects</Link>}
           </div>
 
           {projects.length === 0 ? (
-            <div className="nx-empty nx-stack-sm" style={{ alignItems: 'center' }}>
-              <div style={{ fontWeight: 600, color: 'var(--nx-text)' }}>
-                No active projects yet
-              </div>
-              <p className="nx-small" style={{ margin: 0, maxWidth: 320 }}>
-                Submit a brief to receive a scoped Naira quote, milestone schedule, and live build workspace.
-              </p>
-              <div style={{ marginTop: 6 }}>
-                <Link to="/client/requests">
-                  <Button variant="primary" size="sm">
-                    Start your first project
-                  </Button>
-                </Link>
-              </div>
+            <div className="nx-empty">
+              <strong style={{ color: 'var(--nx-text)' }}>No active projects yet</strong>
+              <span className="nx-small">Send a brief to get a scoped Naira quote.</span>
+              <Link to="/client/requests">
+                <Button variant="primary" size="sm">Start your first project</Button>
+              </Link>
             </div>
           ) : (
-            <div className="nx-stack-md">
+            <div className="pt-list">
               {projects.slice(0, 4).map((proj) => (
-                <div
-                  key={proj.id}
-                  className="nx-stack-sm"
-                  style={{
-                    padding: '12px 14px',
-                    borderRadius: 10,
-                    background: 'var(--nx-bg)',
-                    border: '1px solid var(--nx-border)',
-                  }}
-                >
+                <Link key={proj.id} to={`/client/projects/${proj.id}`} className="pt-list-item" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 10 }}>
                   <div className="nx-row-between">
-                    <Link to={`/client/projects/${proj.id}`} style={{ fontWeight: 700 }}>
-                      {proj.title}
-                    </Link>
+                    <span className="pt-list-title" style={{ fontFamily: 'var(--nx-font-display)', fontSize: '1.1rem' }}>{proj.title}</span>
                     <StatusPill status={proj.status} />
                   </div>
-
-                  <div
-                    style={{
-                      height: 7,
-                      borderRadius: 999,
-                      background: 'var(--nx-surface-tinted)',
-                      overflow: 'hidden',
-                    }}
-                  >
-                    <div
-                      style={{
-                        width: `${proj.progress_percent || 0}%`,
-                        height: '100%',
-                        background: 'var(--nx-primary)',
-                        borderRadius: 999,
-                      }}
-                    />
-                  </div>
-
-                  <div className="nx-row-between nx-small">
-                    <span>{proj.progress_percent || 0}% complete</span>
-                    <span>{proj.deadline ? `Target: ${formatDate(proj.deadline)}` : 'Timeline active'}</span>
-                  </div>
-                </div>
+                  <Progress value={proj.progress_percent} />
+                  <span className="pt-list-meta">
+                    {proj.deadline ? `Target ${formatDate(proj.deadline)}` : 'Timeline agreed in scope'}
+                  </span>
+                </Link>
               ))}
             </div>
           )}
         </Card>
 
-        <div className="nx-stack-md">
-          <Card className="nx-stack-md">
-            <div className="nx-row-between">
-              <h2 className="nx-card-title" style={{ margin: 0 }}>
-                Recent invoices
-              </h2>
-              <Link to="/client/invoices" className="nx-small">
-                View ledger
-              </Link>
+        <div className="pt-side nx-stack-md">
+          <Card className="nx-stack-sm">
+            <div className="pt-card-head">
+              <h2 className="nx-card-title" style={{ margin: 0 }}>Invoices</h2>
+              <Link to="/client/invoices">View all</Link>
             </div>
-
             {invoices.length === 0 ? (
               <div className="nx-empty" style={{ padding: '20px 16px' }}>
-                No invoices issued yet. Milestone invoices will appear here once work begins.
+                <span className="nx-small">Invoices appear here once work begins.</span>
               </div>
             ) : (
-              <div className="nx-stack-sm">
+              <div className="pt-list">
                 {invoices.slice(0, 3).map((inv) => (
-                  <div
-                    key={inv.id}
-                    className="nx-row-between"
-                    style={{
-                      padding: '10px 12px',
-                      borderRadius: 8,
-                      border: '1px solid var(--nx-border)',
-                    }}
-                  >
-                    <div>
-                      <div style={{ fontWeight: 600, fontSize: '0.92rem' }}>
-                        {inv.invoice_number}
-                      </div>
-                      <div className="nx-small">
-                        {formatNaira(inv.amount_due)}
-                        {inv.due_date ? ` • Due ${formatDate(inv.due_date)}` : ''}
+                  <div key={inv.id} className="pt-list-item">
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div className="pt-list-title nx-ref">{inv.invoice_number}</div>
+                      <div className="pt-list-meta">
+                        <span className="nx-money">{formatNaira(inv.amount_due)}</span>
+                        {inv.due_date ? ` · Due ${formatDate(inv.due_date)}` : ''}
                       </div>
                     </div>
                     <StatusPill status={inv.effective_status} />
@@ -233,21 +190,28 @@ export function ClientDashboard() {
             )}
           </Card>
 
-          <Card className="nx-stack-md">
-            <h2 className="nx-card-title" style={{ margin: 0 }}>
-              Recent updates
-            </h2>
-
+          <Card className="nx-stack-sm">
+            <div className="pt-card-head">
+              <h2 className="nx-card-title" style={{ margin: 0 }}>Activity</h2>
+              {unreadCount > 0 && <span className="nx-pill nx-pill-new">{unreadCount} new</span>}
+            </div>
             {recentUpdates.length === 0 ? (
               <div className="nx-empty" style={{ padding: '20px 16px' }}>
-                Milestone approvals, file uploads, and billing alerts appear here automatically.
+                <span className="nx-small">Updates on your projects and invoices show up here.</span>
               </div>
             ) : (
-              <div className="nx-stack-sm">
+              <div className="pt-list">
                 {recentUpdates.map((n) => (
-                  <div key={n.id} style={{ fontSize: '0.88rem' }}>
-                    <strong>{n.title}</strong>
-                    <div className="nx-small">{n.message}</div>
+                  <div key={n.id} className="pt-list-item" style={{ alignItems: 'flex-start' }}>
+                    <span className="pt-icon" aria-hidden="true">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0" />
+                      </svg>
+                    </span>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div className="pt-list-title" style={{ fontSize: '0.9rem' }}>{n.title}</div>
+                      <div className="pt-list-meta">{n.message}</div>
+                    </div>
                   </div>
                 ))}
               </div>
