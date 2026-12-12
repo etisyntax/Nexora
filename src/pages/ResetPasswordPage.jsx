@@ -3,39 +3,60 @@ import { Link, useNavigate } from 'react-router-dom';
 import { PasswordInput } from '../components/ui/PasswordInput';
 import { supabase } from '../lib/supabase';
 
+/**
+ * Password reset with a code.
+ *
+ * Step "email": the user enters their email and Supabase sends the
+ *   reset email. The email template must include {{ .Token }} so it
+ *   carries a short code.
+ * Step "code": the user types that code plus a new password. We check
+ *   the code with verifyOtp (type "recovery"), which signs them in for
+ *   this one purpose, then save the new password with updateUser.
+ *
+ * Old-style reset links still work: if the page opens from a link
+ * (recovery token in the URL), it goes straight to the new password form.
+ */
 export function ResetPasswordPage() {
   const navigate = useNavigate();
 
+  const [step, setStep] = useState('email'); // email | code | link
   const [email, setEmail] = useState('');
+  const [code, setCode] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const [isRecoveryMode, setIsRecoveryMode] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
 
   useEffect(() => {
-    // Detect recovery token in URL hash on initial load
     if (window.location.hash.includes('type=recovery') || window.location.hash.includes('access_token=')) {
-      setIsRecoveryMode(true);
+      setStep('link');
     }
 
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event) => {
-      if (event === 'PASSWORD_RECOVERY') {
-        setIsRecoveryMode(true);
-      }
+      if (event === 'PASSWORD_RECOVERY') setStep('link');
     });
 
     return () => subscription.unsubscribe();
   }, []);
 
-  const handleRequestReset = async (e) => {
+  const passwordProblem = () => {
+    if (newPassword.length < 6) return 'Password must be at least 6 characters.';
+    if (newPassword !== confirmPassword) return 'Passwords do not match.';
+    return '';
+  };
+
+  const finish = () => {
+    setSuccessMsg('Password updated. Taking you in...');
+    setTimeout(() => navigate('/login', { replace: true }), 1200);
+  };
+
+  const handleSendCode = async (e) => {
     e.preventDefault();
     setErrorMsg('');
-    setSuccessMsg('');
     setSubmitting(true);
 
     const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
@@ -47,21 +68,49 @@ export function ResetPasswordPage() {
       setErrorMsg(error.message);
       return;
     }
-
-    setSuccessMsg('sent');
+    setStep('code');
   };
 
-  const handleUpdatePassword = async (e) => {
+  const handleCodeReset = async (e) => {
     e.preventDefault();
     setErrorMsg('');
-    setSuccessMsg('');
 
-    if (newPassword.length < 6) {
-      setErrorMsg('Password must be at least 6 characters.');
+    const problem = passwordProblem();
+    if (problem) {
+      setErrorMsg(problem);
       return;
     }
-    if (newPassword !== confirmPassword) {
-      setErrorMsg('Passwords do not match.');
+
+    setSubmitting(true);
+    const { error: verifyError } = await supabase.auth.verifyOtp({
+      email: email.trim(),
+      token: code.trim(),
+      type: 'recovery',
+    });
+
+    if (verifyError) {
+      setSubmitting(false);
+      setErrorMsg('That code is wrong or has expired. Check the latest email, or send a new code.');
+      return;
+    }
+
+    const { error: updateError } = await supabase.auth.updateUser({ password: newPassword });
+    setSubmitting(false);
+
+    if (updateError) {
+      setErrorMsg(updateError.message);
+      return;
+    }
+    finish();
+  };
+
+  const handleLinkReset = async (e) => {
+    e.preventDefault();
+    setErrorMsg('');
+
+    const problem = passwordProblem();
+    if (problem) {
+      setErrorMsg(problem);
       return;
     }
 
@@ -73,57 +122,29 @@ export function ResetPasswordPage() {
       setErrorMsg(error.message);
       return;
     }
-
-    setSuccessMsg('Password updated. Taking you to sign in...');
-    setTimeout(() => {
-      navigate('/login', { replace: true });
-    }, 1500);
+    finish();
   };
 
-  const linkSent = !isRecoveryMode && successMsg === 'sent';
+  const passwordFields = (
+    <>
+      <div className="au-field">
+        <label htmlFor="reset-new">New password</label>
+        <PasswordInput id="reset-new" autoComplete="new-password" minLength={6} value={newPassword} onChange={(e) => setNewPassword(e.target.value)} />
+      </div>
+      <div className="au-field">
+        <label htmlFor="reset-confirm">Confirm new password</label>
+        <PasswordInput id="reset-confirm" autoComplete="new-password" minLength={6} value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} />
+      </div>
+    </>
+  );
 
   return (
     <div className="au-stack">
-      {linkSent ? (
-        <div className="au-card">
-          <span className="au-done">
-            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M4 4h16v16H4zM4 6l8 7 8-7" />
-            </svg>
-          </span>
-          <h1 className="au-title">Check your inbox</h1>
-          <p className="au-sub" style={{ marginTop: 0 }}>
-            If that email has an account, a reset link is on its way. Check spam too.
-          </p>
-          <button type="button" className="au-link-btn" onClick={() => setSuccessMsg('')}>
-            Use a different email
-          </button>
-        </div>
-      ) : isRecoveryMode ? (
-        <form className="au-card" onSubmit={handleUpdatePassword}>
-          <div>
-            <h1 className="au-title">Set a new password</h1>
-            <p className="au-sub">At least 6 characters.</p>
-          </div>
-          {errorMsg && <div className="nx-alert nx-alert-error">{errorMsg}</div>}
-          {successMsg && <div className="nx-alert nx-alert-success">{successMsg}</div>}
-          <div className="au-field">
-            <label htmlFor="reset-new">New password</label>
-            <PasswordInput id="reset-new" autoComplete="new-password" minLength={6} value={newPassword} onChange={(e) => setNewPassword(e.target.value)} />
-          </div>
-          <div className="au-field">
-            <label htmlFor="reset-confirm">Confirm new password</label>
-            <PasswordInput id="reset-confirm" autoComplete="new-password" minLength={6} value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} />
-          </div>
-          <button type="submit" className="au-submit" disabled={submitting}>
-            {submitting ? 'Saving...' : 'Save new password'}
-          </button>
-        </form>
-      ) : (
-        <form className="au-card" onSubmit={handleRequestReset}>
+      {step === 'email' && (
+        <form className="au-card" onSubmit={handleSendCode}>
           <div>
             <h1 className="au-title">Reset your password</h1>
-            <p className="au-sub">Enter your account email and we will send a reset link.</p>
+            <p className="au-sub">Enter your account email and we will send you a reset code.</p>
           </div>
           {errorMsg && <div className="nx-alert nx-alert-error">{errorMsg}</div>}
           <label className="au-field" htmlFor="reset-email">
@@ -131,7 +152,70 @@ export function ResetPasswordPage() {
             <input id="reset-email" type="email" className="au-input" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
           </label>
           <button type="submit" className="au-submit" disabled={submitting}>
-            {submitting ? 'Sending...' : 'Send reset link'}
+            {submitting ? 'Sending...' : 'Send reset code'}
+          </button>
+        </form>
+      )}
+
+      {step === 'code' && (
+        <form className="au-card" onSubmit={handleCodeReset}>
+          <div>
+            <h1 className="au-title">Enter your code</h1>
+            <p className="au-sub">
+              We sent a code to <strong style={{ color: 'var(--nx-text)' }}>{email}</strong>. Check spam too.
+            </p>
+          </div>
+          {errorMsg && <div className="nx-alert nx-alert-error">{errorMsg}</div>}
+          {successMsg && <div className="nx-alert nx-alert-success">{successMsg}</div>}
+          <label className="au-field" htmlFor="reset-code">
+            Reset code
+            <input
+              id="reset-code"
+              type="text"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              maxLength={10}
+              className="au-input"
+              style={{ fontFamily: 'var(--nx-font-mono)', fontSize: '1.3rem', letterSpacing: '0.3em', textAlign: 'center' }}
+              value={code}
+              onChange={(e) => setCode(e.target.value.replace(/\s/g, ''))}
+              required
+            />
+          </label>
+          {passwordFields}
+          <button type="submit" className="au-submit" disabled={submitting}>
+            {submitting ? 'Saving...' : 'Save new password'}
+          </button>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 20px' }}>
+            <button type="button" className="au-link-btn" disabled={submitting} onClick={handleSendCode}>
+              Send a new code
+            </button>
+            <button
+              type="button"
+              className="au-link-btn"
+              onClick={() => {
+                setStep('email');
+                setCode('');
+                setErrorMsg('');
+              }}
+            >
+              Use a different email
+            </button>
+          </div>
+        </form>
+      )}
+
+      {step === 'link' && (
+        <form className="au-card" onSubmit={handleLinkReset}>
+          <div>
+            <h1 className="au-title">Set a new password</h1>
+            <p className="au-sub">At least 6 characters.</p>
+          </div>
+          {errorMsg && <div className="nx-alert nx-alert-error">{errorMsg}</div>}
+          {successMsg && <div className="nx-alert nx-alert-success">{successMsg}</div>}
+          {passwordFields}
+          <button type="submit" className="au-submit" disabled={submitting}>
+            {submitting ? 'Saving...' : 'Save new password'}
           </button>
         </form>
       )}
