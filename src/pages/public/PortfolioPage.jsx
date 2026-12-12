@@ -1,9 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Button, Card } from '../../components/ui/Primitives';
 import { supabase } from '../../lib/supabase';
 
-const FILTERS = ['All', 'Web', 'Portal', 'Operations'];
+const FILTERS = ['All', 'Web', 'Portal', 'Mobile', 'Operations'];
 
 export function PortfolioPage() {
   const [filter, setFilter] = useState('All');
@@ -40,123 +39,93 @@ export function PortfolioPage() {
     filter === 'All'
       ? items
       : items.filter((item) =>
-          `${item.title} ${item.summary} ${item.outcome || ''}`
-            .toLowerCase()
-            .includes(filter.toLowerCase())
+          `${item.title} ${item.summary} ${item.outcome || ''}`.toLowerCase().includes(filter.toLowerCase())
         );
 
   return (
     <div>
-      <section className="nx-surface-band">
-        <div className="nx-container nx-section">
-          <div className="nx-row-between">
-            <div style={{ maxWidth: 620 }}>
-              <h1 className="nx-section-heading" style={{ fontSize: '2.1rem' }}>
-                Selected work &amp; case studies
-              </h1>
-              <p className="nx-muted" style={{ margin: '10px 0 0', fontSize: '1.02rem' }}>
-                Production web applications, internal dashboards, and client delivery systems built
-                and shipped by our engineering team.
-              </p>
-            </div>
-
-            <div className="nx-row" style={{ flexWrap: 'wrap' }}>
-              {FILTERS.map((tab) => (
-                <Button
-                  key={tab}
-                  size="sm"
-                  variant={filter === tab ? 'primary' : 'secondary'}
-                  onClick={() => setFilter(tab)}
-                >
-                  {tab}
-                </Button>
-              ))}
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section className="nx-container nx-section nx-stack-lg">
-        {loading ? (
-          <p className="nx-muted">Loading case studies...</p>
-        ) : filteredItems.length === 0 ? (
-          <div className="nx-empty nx-stack-md" style={{ alignItems: 'center', padding: '44px 20px' }}>
-            <div style={{ fontWeight: 700, fontSize: '1.05rem', color: 'var(--nx-text)' }}>
-              {items.length === 0
-                ? 'Case studies are being prepared for publication'
-                : `No published projects match "${filter}"`}
-            </div>
-            <p className="nx-muted" style={{ margin: 0, maxWidth: 460 }}>
-              Want to see a live walkthrough of our client portal architecture or discuss a similar
-              system for your team?
-            </p>
-            <Link to="/contact">
-              <Button variant="primary" size="sm">
-                Request a Walkthrough
-              </Button>
-            </Link>
-          </div>
-        ) : (
-          <div className="nx-grid-3">
-            {filteredItems.map((item) => (
-              <Card key={item.id} className="nx-stack-sm nx-card-hover">
-                {item.cover_image_url && (
-                  <img
-                    src={item.cover_image_url}
-                    alt={item.title}
-                    style={{
-                      width: '100%',
-                      height: 170,
-                      objectFit: 'cover',
-                      borderRadius: 8,
-                      marginBottom: 8,
-                    }}
-                  />
-                )}
-                <div className="nx-service-tag">{item.client_name}</div>
-                <h2 className="nx-card-title">{item.title}</h2>
-                <p className="nx-muted" style={{ margin: 0, fontSize: '0.94rem' }}>
-                  {item.summary}
-                </p>
-                {item.outcome && (
-                  <div
-                    style={{
-                      marginTop: 'auto',
-                      paddingTop: 12,
-                      borderTop: '1px solid var(--nx-border)',
-                      fontSize: '0.85rem',
-                      fontWeight: 600,
-                      color: 'var(--nx-text)',
-                    }}
-                  >
-                    Outcome: {item.outcome}
-                  </div>
-                )}
-              </Card>
+      <section className="pb-wrap" style={{ paddingTop: 96, paddingBottom: 48 }}>
+        <h1 className="pb-display pb-h1" style={{ maxWidth: 760 }}>Work we have shipped.</h1>
+        {items.length > 0 && (
+          <div className="pb-filters" role="group" aria-label="Filter work" style={{ marginTop: 36 }}>
+            {FILTERS.map((tab) => (
+              <button
+                key={tab}
+                type="button"
+                className={`pb-filter ${filter === tab ? 'is-active' : ''}`}
+                aria-pressed={filter === tab}
+                onClick={() => setFilter(tab)}
+              >
+                {tab === 'All' ? 'All work' : tab}
+              </button>
             ))}
           </div>
         )}
+      </section>
 
-        {testimonials.length > 0 && (
-          <section className="nx-stack-md" style={{ paddingTop: 16 }}>
-            <h2 className="nx-section-heading" style={{ fontSize: '1.45rem' }}>
-              Client feedback
-            </h2>
-            <div className="nx-grid-2">
+      <section className="pb-wrap" style={{ paddingBottom: 96 }}>
+        {loading ? (
+          <p style={{ color: 'var(--nx-text-muted)' }}>Loading work...</p>
+        ) : filteredItems.length === 0 ? (
+          <div className="pb-empty">
+            <h2 className="pb-h3">{items.length === 0 ? 'Case studies are on the way.' : `Nothing tagged "${filter}" yet.`}</h2>
+            <p>Want a walkthrough of the portal instead?</p>
+            <Link to="/contact" className="pb-btn pb-btn-dark">Request a walkthrough</Link>
+          </div>
+        ) : (
+          <div className="pb-work-grid">
+            {filteredItems.map((item) => (
+              <article key={item.id} className="pb-work">
+                {item.cover_image_url ? (
+                  <img className="pb-work-cover" src={item.cover_image_url} alt={item.title} loading="lazy" />
+                ) : (
+                  <div className="pb-work-cover" aria-hidden="true">{(item.title || '?').slice(0, 1)}</div>
+                )}
+                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'baseline' }}>
+                  <h2 className="pb-h3">{item.title}</h2>
+                  {item.client_name && <span style={{ fontSize: '0.85rem', color: 'var(--nx-text-muted)' }}>{item.client_name}</span>}
+                </div>
+                <p>{item.summary}</p>
+                {item.outcome && (
+                  <p style={{ color: 'var(--nx-text)', fontWeight: 500 }}>
+                    <span style={{ color: 'var(--nx-accent-dark)', fontWeight: 600 }}>Outcome </span>
+                    {item.outcome}
+                  </p>
+                )}
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {testimonials.length > 0 && (
+        <section className="pb-paper pb-section">
+          <div className="pb-wrap">
+            <h2 className="pb-display pb-h2" style={{ marginBottom: 40 }}>What clients say</h2>
+            <div className="pb-testimonials">
               {testimonials.map((t) => (
-                <Card key={t.id} className="nx-stack-sm">
-                  <p style={{ margin: 0, fontSize: '0.98rem' }}>“{t.quote}”</p>
-                  <div>
+                <figure key={t.id} className="pb-testimonial" style={{ margin: 0 }}>
+                  <p>“{t.quote}”</p>
+                  <figcaption>
                     <strong>{t.client_name}</strong>
-                    <div className="nx-small">
-                      {t.role_title}, {t.company}
+                    <div style={{ fontSize: '0.88rem', color: 'var(--nx-text-muted)' }}>
+                      {[t.role_title, t.company].filter(Boolean).join(', ')}
                     </div>
-                  </div>
-                </Card>
+                  </figcaption>
+                </figure>
               ))}
             </div>
-          </section>
-        )}
+          </div>
+        </section>
+      )}
+
+      <section className="pb-section">
+        <div className="pb-wrap">
+          <div className="pb-strip">
+            <h2 className="pb-h3" style={{ fontSize: '1.7rem' }}>Want yours on this page next?</h2>
+            <Link to="/register" className="pb-btn pb-btn-accent">Start a project</Link>
+          </div>
+        </div>
       </section>
     </div>
   );

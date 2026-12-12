@@ -1,125 +1,103 @@
 import { Link } from 'react-router-dom';
-import { Button, Card } from '../../components/ui/Primitives';
 
-const TIMELINE = [
+// Phases only, no dates: every project gets its own timeline in the written scope.
+const PHASES = [
   {
-    window: 'Days 1–3',
-    title: 'Scope & fixed Naira quote',
-    detail: 'We review your requirements, map user roles and screens, and send a written milestone schedule.',
+    title: 'Scope and Naira quote',
+    detail: 'We map the users, screens and milestones, then send a written scope and quote.',
   },
   {
-    window: 'Week 1',
-    title: 'Database & staging setup',
-    detail: 'Authentication, PostgreSQL schema, and core navigation go live on staging so you can test early.',
+    title: 'Staging goes live',
+    detail: 'Logins, the database and core screens go up on staging so you can test early.',
   },
   {
-    window: 'Weeks 2–6',
-    title: 'Milestone builds & approvals',
-    detail: 'Features ship in testable stages inside your NEXORA workspace with direct progress tracking.',
+    title: 'Milestone builds',
+    detail: 'Features ship in testable stages. You approve each one in your portal.',
   },
   {
-    window: 'Handover',
-    title: 'Production launch & documentation',
-    detail: 'Deployment, environment setup, walkthrough session, and post-launch support window.',
+    title: 'Launch and handover',
+    detail: 'Deployment, a walkthrough, documentation and a support window after launch.',
   },
 ];
 
-const FAQS = [
+const PRINCIPLES = [
   {
-    q: 'How are projects billed?',
-    a: 'All quotes and invoices are issued in Nigerian Naira (₦) and split into clear milestones—typically an initial deposit to kick off and milestone releases upon staging approval.',
+    title: 'One owner per build',
+    body: 'One developer owns your project from staging to launch.',
+    icon: 'M20 21a8 8 0 0 0-16 0M12 13a5 5 0 1 0 0-10 5 5 0 0 0 0 10z',
   },
   {
-    q: 'Who owns the source code and database?',
-    a: 'You do. Upon final invoice settlement, full repository ownership, deployment credentials, and database access are handed over cleanly.',
+    title: 'Nothing hidden',
+    body: 'Progress, files, messages and invoices live in your portal.',
+    icon: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
   },
   {
-    q: 'How long does a typical build take?',
-    a: 'Focused internal tools and MVPs take 3–5 weeks. Multi-role client portals with custom billing and reporting workflows take 6–8 weeks.',
-  },
-  {
-    q: 'Do you support existing React or Supabase applications?',
-    a: 'Yes. We audit, fix security/RLS policies, refactor UI/UX, and ship new features on existing React, Vite, and PostgreSQL stacks.',
+    title: 'You own the code',
+    body: 'At handover the repository, logins and database become yours.',
+    icon: 'M15.5 7.5 21 2M18.5 4.5l3 3M11.4 11.6a5.5 5.5 0 1 1-7.8 7.8 5.5 5.5 0 0 1 7.8-7.8zm0 0 4.1-4.1',
   },
 ];
+
+const STACK = ['React', 'Vite', 'Supabase', 'PostgreSQL', 'Vercel'];
 
 export function AboutPage() {
   return (
     <div>
-      <section className="nx-surface-band">
-        <div className="nx-container nx-section">
-          <div style={{ maxWidth: 680 }}>
-            <h1 className="nx-section-heading" style={{ fontSize: '2.1rem' }}>
-              Engineering with milestone visibility
-            </h1>
-            <p className="nx-muted" style={{ margin: '12px 0 0', fontSize: '1.04rem' }}>
-              NEXORA Technologies Ltd. builds custom web applications and client portals for
-              Nigerian businesses—combining disciplined React &amp; PostgreSQL engineering with a
-              workspace where clients never have to guess project status.
-            </p>
+      <section className="pb-dark">
+        <div className="pb-wrap" style={{ paddingTop: 104, paddingBottom: 112 }}>
+          <div className="pb-head-row" style={{ marginBottom: 0 }}>
+            <h1 className="pb-display pb-h1" style={{ maxWidth: 760 }}>We build in the open, one milestone at a time.</h1>
+            <p className="pb-lede" style={{ maxWidth: 400 }}>You see the work as it happens, not just when it is finished.</p>
           </div>
         </div>
       </section>
 
-      <div className="nx-container nx-section nx-stack-lg">
-        <section className="nx-stack-md">
-          <h2 className="nx-section-heading" style={{ fontSize: '1.5rem' }}>
-            How we run every build
-          </h2>
-          <ol className="nx-timeline">
-            {TIMELINE.map((item) => (
-              <li key={item.title} className="nx-timeline-item">
-                <span className="nx-timeline-window">{item.window}</span>
-                <h3 className="nx-card-title" style={{ margin: '0 0 4px' }}>
-                  {item.title}
-                </h3>
-                <p className="nx-muted" style={{ margin: 0, fontSize: '0.94rem' }}>
-                  {item.detail}
-                </p>
-              </li>
+      <section className="pb-section">
+        <div className="pb-wrap">
+          <h2 className="pb-display pb-h2" style={{ marginBottom: 40 }}>How a build runs</h2>
+          <div className="pb-timeline">
+            {PHASES.map((phase, index) => (
+              <div key={phase.title} className="pb-tl">
+                <span className="pb-tl-num">0{index + 1}</span>
+                <div>
+                  <h3 className="pb-h3">{phase.title}</h3>
+                  <p>{phase.detail}</p>
+                </div>
+              </div>
             ))}
-          </ol>
-        </section>
-
-        <section className="nx-stack-md" style={{ paddingTop: 12 }}>
-          <h2 className="nx-section-heading" style={{ fontSize: '1.5rem' }}>
-            Frequently asked questions
-          </h2>
-          <div className="nx-grid-2">
-            {FAQS.map((faq) => (
-              <Card key={faq.q} className="nx-stack-sm">
-                <h3 className="nx-card-title" style={{ margin: 0 }}>
-                  {faq.q}
-                </h3>
-                <p className="nx-muted" style={{ margin: 0, fontSize: '0.93rem' }}>
-                  {faq.a}
-                </p>
-              </Card>
-            ))}
-          </div>
-        </section>
-
-        <div className="nx-cta-banner">
-          <div className="nx-row-between">
-            <div style={{ maxWidth: 540 }}>
-              <h2 style={{ margin: '0 0 6px', fontSize: '1.4rem', color: 'var(--nx-text-on-dark)' }}>
-                Ready to scope your build?
-              </h2>
-              <p style={{ margin: 0, color: 'var(--nx-text-on-dark-muted)', fontSize: '0.94rem' }}>
-                Send us your requirements or create a client account to submit a project request.
-              </p>
-            </div>
-            <div className="nx-row" style={{ flexWrap: 'wrap' }}>
-              <Link to="/register">
-                <Button variant="accent">Create Client Account</Button>
-              </Link>
-              <Link to="/contact">
-                <Button variant="dark-outline">Contact Team</Button>
-              </Link>
-            </div>
           </div>
         </div>
-      </div>
+      </section>
+
+      <section className="pb-paper pb-section">
+        <div className="pb-wrap pb-cards-3" style={{ gap: 48 }}>
+          {PRINCIPLES.map((item) => (
+            <div key={item.title} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+              <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="var(--nx-dark)" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d={item.icon} />
+              </svg>
+              <h3 className="pb-h3" style={{ fontSize: '1.6rem' }}>{item.title}</h3>
+              <p style={{ margin: 0, color: 'var(--nx-text-muted)', lineHeight: 1.6 }}>{item.body}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="pb-section">
+        <div className="pb-wrap" style={{ display: 'flex', flexWrap: 'wrap', gap: 32, alignItems: 'center', justifyContent: 'space-between' }}>
+          <div>
+            <div style={{ fontSize: '0.8rem', fontWeight: 600, letterSpacing: '0.08em', color: 'var(--nx-text-muted)', marginBottom: 14 }}>
+              BUILT ON
+            </div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+              {STACK.map((tool) => (
+                <span key={tool} className="pb-stack-chip">{tool}</span>
+              ))}
+            </div>
+          </div>
+          <Link to="/register" className="pb-btn pb-btn-accent">Start a project</Link>
+        </div>
+      </section>
     </div>
   );
 }

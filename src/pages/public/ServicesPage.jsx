@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Button } from '../../components/ui/Primitives';
 import { useAuth } from '../../context/AuthContext';
 import { supabase } from '../../lib/supabase';
 import { formatNaira } from '../../lib/formatters';
@@ -9,44 +8,68 @@ const FALLBACK_SERVICES = [
   {
     id: 'web-development',
     title: 'Web Development',
-    summary:
-      'Responsive websites and web builds crafted for speed, clarity, and everyday business growth.',
+    summary: 'Responsive websites built for speed and everyday business growth.',
     starting_price: 550000,
-    isFallback: true,
-  },
-  {
-    id: 'mobile-app-development',
-    title: 'Mobile App Development',
-    summary:
-      'Mobile applications built for Android and iOS with clear milestone builds and release handoffs.',
-    starting_price: 1500000,
     isFallback: true,
   },
   {
     id: 'web-platform',
     title: 'Web & Cloud Platform',
-    summary:
-      'Full-stack React and PostgreSQL web applications built for internal operations, bookings, inventory, and customer workflows.',
+    summary: 'React and PostgreSQL apps for operations, bookings, inventory and customer workflows.',
     starting_price: 850000,
     isFallback: true,
   },
   {
     id: 'client-portal',
     title: 'Client & Delivery Portal',
-    summary:
-      'Role-based workspaces with milestone approvals, file handoffs, support tickets, and Naira invoice tracking.',
+    summary: 'Role-based workspaces with approvals, file handoffs, tickets and Naira invoices.',
     starting_price: 1200000,
+    isFallback: true,
+  },
+  {
+    id: 'mobile-app-development',
+    title: 'Mobile App Development',
+    summary: 'Android and iOS apps with milestone builds and release handoffs.',
+    starting_price: 1500000,
     isFallback: true,
   },
   {
     id: 'care-retainer',
     title: 'Post-Launch Care & Maintenance',
-    summary:
-      'Ongoing feature updates, database backups, security patches, and direct engineering support after launch.',
+    summary: 'Updates, backups, security patches and direct support after launch.',
     starting_price: 180000,
     isFallback: true,
   },
 ];
+
+const BILLING = [
+  { title: 'Deposit to begin', body: 'The first invoice opens the build and your developer is assigned.' },
+  { title: 'Pay as milestones land', body: 'Each milestone is billed after you approve it on staging.' },
+  { title: 'Own it at handover', body: 'After the final invoice, the code, logins and database are yours.' },
+];
+
+const FAQS = [
+  {
+    q: 'How are projects billed?',
+    a: 'In Naira, split into milestones: a deposit to start, then a payment after each approved milestone.',
+  },
+  {
+    q: 'Who owns the code and database?',
+    a: 'You do. After the final invoice we hand over the repository, deployment logins and database access.',
+  },
+  {
+    q: 'How long does a build take?',
+    a: 'It depends on the project. Your timeline is agreed in the written scope before any work starts.',
+  },
+  {
+    q: 'Can you work on an app I already have?',
+    a: 'Yes. Existing React, Vite and PostgreSQL apps can be fixed, restyled and extended.',
+  },
+];
+
+function isFeatured(service) {
+  return /portal/i.test(service.title || '');
+}
 
 export function ServicesPage() {
   const { isAuthenticated, role } = useAuth();
@@ -59,7 +82,7 @@ export function ServicesPage() {
       .from('services')
       .select('id, title, slug, summary, starting_price')
       .eq('is_active', true)
-      .order('title', { ascending: true })
+      .order('starting_price', { ascending: true })
       .then(({ data }) => {
         if (!active) return;
         setServices(data && data.length > 0 ? data : FALLBACK_SERVICES);
@@ -78,61 +101,76 @@ export function ServicesPage() {
 
   return (
     <div>
-      <section className="nx-surface-band">
-        <div className="nx-container nx-section">
-          <div className="nx-row-between">
-            <div style={{ maxWidth: 640 }}>
-              <h1 className="nx-section-heading" style={{ fontSize: '2.1rem' }}>
-                Services &amp; starting rates
-              </h1>
-              <p className="nx-muted" style={{ margin: '10px 0 0', fontSize: '1.02rem' }}>
-                Every project starts with a written scope, fixed milestone breakdown, and Naira
-                estimate before development begins.
-              </p>
-            </div>
-            <Link to="/contact">
-              <Button variant="primary">Request a Custom Quote</Button>
-            </Link>
+      <section className="pb-wrap" style={{ paddingTop: 96, paddingBottom: 40 }}>
+        <div className="pb-head-row" style={{ marginBottom: 0 }}>
+          <h1 className="pb-display pb-h1" style={{ maxWidth: 720 }}>What we build.</h1>
+          <p className="pb-lede" style={{ maxWidth: 400 }}>
+            Every service runs through the same portal, with milestone billing in Naira.
+          </p>
+        </div>
+      </section>
+
+      <section className="pb-wrap" style={{ paddingBottom: 96 }}>
+        {loading ? (
+          <p style={{ color: 'var(--nx-text-muted)' }}>Loading services...</p>
+        ) : (
+          <div className="pb-svc-list">
+            {services.map((service) => {
+              const featured = isFeatured(service);
+              return (
+                <article key={service.id} className={`pb-svc ${featured ? 'pb-svc-featured' : ''}`}>
+                  <div className="pb-svc-name">
+                    {featured && <span className="pb-tag">Most requested</span>}
+                    <h2 className="pb-h3" style={{ fontSize: '1.7rem' }}>{service.title}</h2>
+                    <span className="pb-mono">
+                      {service.starting_price != null ? `from ${formatNaira(service.starting_price)}` : 'Custom quote'}
+                    </span>
+                  </div>
+                  <p>{service.summary}</p>
+                  <Link
+                    to={getRequestHref(service)}
+                    className={`pb-btn ${featured ? 'pb-btn-accent' : 'pb-btn-line'}`}
+                  >
+                    {isAuthenticated ? 'Request this build' : 'Get started'}
+                  </Link>
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      <section className="pb-paper pb-section">
+        <div className="pb-wrap">
+          <h2 className="pb-display pb-h2" style={{ marginBottom: 48 }}>How billing works</h2>
+          <div className="pb-cards-3">
+            {BILLING.map((item, index) => (
+              <div key={item.title} className="pb-card">
+                <span className="pb-mono" style={{ fontSize: '2.4rem', fontWeight: 600, color: 'var(--nx-dark)' }}>{index + 1}</span>
+                <h3 className="pb-h3">{item.title}</h3>
+                <p>{item.body}</p>
+              </div>
+            ))}
           </div>
         </div>
       </section>
 
-      <section className="nx-container nx-section nx-stack-lg">
-        {loading ? (
-          <p className="nx-muted">Loading active services...</p>
-        ) : (
-          <div className="nx-grid-3">
-            {services.map((service) => (
-              <article key={service.id} className="nx-service-panel">
-                <div>
-                  <div className="nx-row-between" style={{ marginBottom: 10 }}>
-                    <span className="nx-service-tag">Fixed Milestone Scope</span>
-                    <span className="nx-service-price">
-                      {service.starting_price != null
-                        ? `From ${formatNaira(service.starting_price)}`
-                        : 'Custom Quote'}
-                    </span>
-                  </div>
-                  <h2 className="nx-card-title">{service.title}</h2>
-                  <p className="nx-muted" style={{ margin: '0 0 20px', fontSize: '0.94rem' }}>
-                    {service.summary}
-                  </p>
-                </div>
-
-                <div className="nx-service-footer nx-row-between">
-                  <span style={{ fontSize: '0.82rem', color: 'var(--nx-text-muted)' }}>
-                    Includes staging &amp; handoff
-                  </span>
-                  <Link to={getRequestHref(service)}>
-                    <Button variant="primary" size="sm">
-                      {isAuthenticated ? 'Request Build' : 'Get Started'}
-                    </Button>
-                  </Link>
-                </div>
-              </article>
+      <section className="pb-section">
+        <div className="pb-wrap">
+          <h2 className="pb-display pb-h2" style={{ marginBottom: 32 }}>Questions</h2>
+          <div className="pb-faq">
+            {FAQS.map((item, index) => (
+              <details key={item.q} open={index === 0}>
+                <summary>{item.q}</summary>
+                <p>{item.a}</p>
+              </details>
             ))}
           </div>
-        )}
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, marginTop: 48 }}>
+            <Link to="/register" className="pb-btn pb-btn-accent">Start a project</Link>
+            <Link to="/contact" className="pb-btn pb-btn-line">Ask a question</Link>
+          </div>
+        </div>
       </section>
     </div>
   );
