@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Button, Card, DataTable, StatusPill } from '../../components/ui/Primitives';
+import { Button, Card, DataTable, FileDrop, PageHeader, Progress, StatusPill } from '../../components/ui/Primitives';
 import { useAuth } from '../../context/AuthContext';
 import { supabase } from '../../lib/supabase';
 import { formatDate } from '../../lib/formatters';
@@ -101,114 +101,105 @@ export function EmployeeProjectsPage() {
     setHandoverLink('');
     setHandoverNote('');
     setMsg(`Handover sent for ${selectedProject.title}.`);
+    setSelectedProject(null);
     await loadProjects();
   };
 
   return (
     <div className="nx-stack-lg">
-      <h1 style={{ margin: 0 }}>Assigned projects</h1>
+      <PageHeader title="Assigned projects" description="Builds the admin team has given you." />
 
       {errMsg && <div className="nx-alert nx-alert-error">{errMsg}</div>}
       {msg && <div className="nx-alert nx-alert-success">{msg}</div>}
 
-      <DataTable
-        columns={[
-          { key: 'title', label: 'Project', render: (p) => <strong>{p.title}</strong> },
-          { key: 'client', label: 'Client', render: (p) => p.profiles?.full_name || '—' },
-          { key: 'progress', label: 'Progress', render: (p) => `${p.progress_percent}%` },
-          { key: 'deadline', label: 'Deadline', render: (p) => formatDate(p.deadline) },
-          { key: 'status', label: 'Status', render: (p) => <StatusPill status={p.status} /> },
-          {
-            key: 'action',
-            label: '',
-            render: (p) => (
-              <div className="nx-row" style={{ gap: 8 }}>
-                <Button
-                  size="sm"
-                  variant="primary"
-                  onClick={() => {
-                    setSelectedProject(p);
-                    setMsg('');
-                    setErrMsg('');
-                  }}
-                >
-                  Deliver
-                </Button>
-                <Link to={`/employee/projects/${p.id}`}>
-                  <Button size="sm" variant="secondary">
-                    Open
+      <div className="pt-split">
+        <div className="pt-main">
+          <DataTable
+            columns={[
+              {
+                key: 'title',
+                label: 'Project',
+                render: (p) => (
+                  <div>
+                    <Link to={`/employee/projects/${p.id}`} style={{ fontWeight: 600, color: 'var(--nx-text)' }}>{p.title}</Link>
+                    {p.services?.title && <div className="nx-small">{p.services.title}</div>}
+                  </div>
+                ),
+              },
+              { key: 'client', label: 'Client', render: (p) => p.profiles?.full_name || <span className="nx-small">Unknown</span> },
+              { key: 'progress', label: 'Progress', render: (p) => <div style={{ minWidth: 120 }}><Progress value={p.progress_percent} /></div> },
+              { key: 'deadline', label: 'Deadline', render: (p) => (p.deadline ? formatDate(p.deadline) : <span className="nx-small">Not set</span>) },
+              { key: 'status', label: 'Status', render: (p) => <StatusPill status={p.status} /> },
+              {
+                key: 'action',
+                label: '',
+                render: (p) => (
+                  <Button
+                    size="sm"
+                    variant={selectedProject?.id === p.id ? 'primary' : 'secondary'}
+                    onClick={() => {
+                      setSelectedProject(p);
+                      setMsg('');
+                      setErrMsg('');
+                    }}
+                  >
+                    Deliver
                   </Button>
-                </Link>
+                ),
+              },
+            ]}
+            rows={projects}
+            emptyTitle="Nothing assigned yet"
+          />
+        </div>
+
+        {selectedProject && (
+          <Card className="pt-side pt-card-dark pt-sticky nx-stack-md">
+            <div className="nx-row-between" style={{ alignItems: 'flex-start' }}>
+              <div>
+                <div className="nx-small">Send handover</div>
+                <h2 className="nx-card-title" style={{ margin: 0 }}>{selectedProject.title}</h2>
+                {serviceTitle && <div className="nx-small">{serviceTitle}</div>}
               </div>
-            ),
-          },
-        ]}
-        rows={projects}
-        emptyTitle="No assigned projects"
-      />
-
-      {selectedProject && (
-        <Card className="nx-stack-md" style={{ maxWidth: 640 }}>
-          <div className="nx-row-between">
-            <div>
-              <h2 className="nx-card-title" style={{ margin: 0 }}>
-                Deliver work — {selectedProject.title}
-              </h2>
-              {serviceTitle && <div className="nx-small">Service: {serviceTitle}</div>}
+              <button type="button" className="pt-close" aria-label="Close" onClick={() => setSelectedProject(null)}>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
+              </button>
             </div>
-            <Button size="sm" variant="ghost" onClick={() => setSelectedProject(null)}>
-              Close
-            </Button>
-          </div>
 
-          <form onSubmit={handleSendDeliverable} className="nx-stack-md">
-            <div className="nx-grid-2">
+            <form onSubmit={handleSendDeliverable} className="nx-stack-md pt-dark-form">
               <div className="nx-field">
-                <label className="nx-label" htmlFor="emp-deliv-link">
-                  {labels.linkLabel}
-                </label>
+                <label className="nx-label" htmlFor="emp-deliv-link">{labels.linkLabel}</label>
                 <input
                   id="emp-deliv-link"
                   type="text"
-                  className="nx-input"
+                  className="nx-input nx-ref"
                   placeholder={labels.linkPlaceholder}
                   value={handoverLink}
                   onChange={(e) => setHandoverLink(e.target.value)}
                 />
               </div>
-
               <div className="nx-field">
-                <label className="nx-label" htmlFor="emp-deliv-file">
-                  {labels.fileLabel}
-                </label>
-                <input
-                  id="emp-deliv-file"
-                  type="file"
-                  onChange={(e) => setDeliverableFile(e.target.files?.[0] || null)}
+                <label className="nx-label" htmlFor="emp-deliv-note">{labels.noteLabel}</label>
+                <textarea
+                  id="emp-deliv-note"
+                  className="nx-textarea"
+                  rows={3}
+                  placeholder={labels.notePlaceholder}
+                  value={handoverNote}
+                  onChange={(e) => setHandoverNote(e.target.value)}
                 />
               </div>
-            </div>
-
-            <div className="nx-field">
-              <label className="nx-label" htmlFor="emp-deliv-note">
-                {labels.noteLabel}
-              </label>
-              <input
-                id="emp-deliv-note"
-                type="text"
-                className="nx-input"
-                placeholder={labels.notePlaceholder}
-                value={handoverNote}
-                onChange={(e) => setHandoverNote(e.target.value)}
-              />
-            </div>
-
-            <Button type="submit" disabled={sending}>
-              {sending ? 'Sending...' : labels.submitLabel}
-            </Button>
-          </form>
-        </Card>
-      )}
+              <div className="nx-field">
+                <span className="nx-label">{labels.fileLabel}</span>
+                <FileDrop id="emp-deliv-file" file={deliverableFile} onChange={setDeliverableFile} hint="Optional" />
+              </div>
+              <Button type="submit" variant="accent" disabled={sending}>
+                {sending ? 'Sending...' : labels.submitLabel}
+              </Button>
+            </form>
+          </Card>
+        )}
+      </div>
     </div>
   );
 }

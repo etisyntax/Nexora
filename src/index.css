@@ -1262,7 +1262,8 @@ img {
 .nx-pill-paid,
 .nx-pill-successful,
 .nx-pill-resolved,
-.nx-pill-replied {
+.nx-pill-replied,
+.nx-pill-reviewed {
   background: var(--nx-success-bg);
   color: var(--nx-success-text);
 }
