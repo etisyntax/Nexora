@@ -145,7 +145,7 @@ export function ResetPasswordPage() {
         <form className="au-card" onSubmit={handleSendCode}>
           <div>
             <h1 className="au-title">Reset your password</h1>
-            <p className="au-sub">Enter your account email and we will send you a reset code.</p>
+            <p className="au-sub">Enter your account email and we will send you a reset email.</p>
           </div>
           {errorMsg && <div className="nx-alert nx-alert-error">{errorMsg}</div>}
           <label className="au-field" htmlFor="reset-email">
@@ -153,7 +153,7 @@ export function ResetPasswordPage() {
             <input id="reset-email" type="email" className="au-input" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
           </label>
           <button type="submit" className="au-submit" disabled={submitting}>
-            {submitting ? 'Sending...' : 'Send reset code'}
+            {submitting ? 'Sending...' : 'Send reset email'}
           </button>
         </form>
       )}
@@ -161,9 +161,10 @@ export function ResetPasswordPage() {
       {step === 'code' && (
         <form className="au-card" onSubmit={handleCodeReset}>
           <div>
-            <h1 className="au-title">Enter your code</h1>
+            <h1 className="au-title">Check your email</h1>
             <p className="au-sub">
-              We sent a code to <strong style={{ color: 'var(--nx-text)' }}>{email}</strong>. Check spam too.
+              We sent a reset email to <strong style={{ color: 'var(--nx-text)' }}>{email}</strong>. Tap the link in it,
+              or if it shows a code, enter it below. Check spam too.
             </p>
           </div>
           {errorMsg && <div className="nx-alert nx-alert-error">{errorMsg}</div>}
@@ -189,7 +190,7 @@ export function ResetPasswordPage() {
           </button>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 20px' }}>
             <button type="button" className="au-link-btn" disabled={submitting} onClick={handleSendCode}>
-              Send a new code
+              Send again
             </button>
             <button
               type="button"
