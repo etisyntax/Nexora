@@ -42,7 +42,8 @@ export function ClientDashboard() {
         .limit(4),
     ]).then(([projRes, reqRes, invRes, notifRes]) => {
       if (!active) return;
-      setProjects(projRes.data || []);
+      // Completed builds live under My projects; the overview tracks work in flight.
+      setProjects((projRes.data || []).filter((proj) => proj.status !== 'completed'));
       setRequestsCount(reqRes.count || 0);
       setInvoices(invRes.data || []);
       setNotifications(notifRes.error ? [] : notifRes.data || []);

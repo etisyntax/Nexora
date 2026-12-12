@@ -1,6 +1,9 @@
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Button } from '../../components/ui/Primitives';
 import { useAuth } from '../../context/AuthContext';
+import { supabase } from '../../lib/supabase';
+import { formatNaira } from '../../lib/formatters';
 
 const STEPS = [
   {
@@ -94,10 +97,51 @@ const WHY_NEXORA = [
   },
 ];
 
+// The cards above are the look for each kind of service. Live titles,
+// descriptions and prices come from the services table, so the home page
+// always matches the Services page and what the admin sets.
+const KIND_TESTS = [
+  { test: /mobile|android|ios/i, title: 'Mobile App Development' },
+  { test: /portal|billing|delivery/i, title: 'Client & Billing Portals' },
+  { test: /cloud|platform|system/i, title: 'Web & Cloud Systems' },
+  { test: /support|care|retainer|maintenance/i, title: 'Support & Retainers' },
+  { test: /web/i, title: 'Web Development' },
+];
+
+function toCapability(service) {
+  const kind = KIND_TESTS.find((k) => k.test.test(service.title || ''));
+  const look = CAPABILITIES.find((c) => c.title === kind?.title);
+  const monthly = /support|care|retainer|maintenance/i.test(service.title || '');
+  return {
+    category: look?.category || 'Service',
+    price: service.starting_price != null ? `From ${formatNaira(service.starting_price).replace(/\.00$/, '')}${monthly ? ' / mo' : ''}` : 'Quoted per project',
+    title: service.title,
+    description: service.summary || look?.description || '',
+    deliverables: look?.deliverables || [],
+    popular: kind?.title === 'Client & Billing Portals',
+  };
+}
+
 export function HomePage() {
   const { isAuthenticated } = useAuth();
   // Portal links only work for signed-in clients; visitors go to sign up instead.
   const stepHref = (to) => (!isAuthenticated && to.startsWith('/client') ? '/register' : to);
+  const [capabilities, setCapabilities] = useState(CAPABILITIES);
+
+  useEffect(() => {
+    let active = true;
+    supabase
+      .from('services')
+      .select('id, title, summary, starting_price')
+      .eq('is_active', true)
+      .order('starting_price', { ascending: true })
+      .then(({ data, error }) => {
+        if (active && !error && data && data.length > 0) setCapabilities(data.map(toCapability));
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   return (
     <div className="nx-home-v2">
@@ -179,7 +223,7 @@ export function HomePage() {
             </div>
 
             <div className="nx-stack-md">
-              {CAPABILITIES.map((cap) => (
+              {capabilities.map((cap) => (
                 <article
                   key={cap.title}
                   className={`nx-v2-offer-card ${cap.popular ? 'is-popular' : ''}`}
@@ -198,7 +242,7 @@ export function HomePage() {
                     {cap.description}
                   </p>
                   <div className="nx-v2-chips">
-                    {cap.deliverables.map((del) => (
+                    {cap.deliverables.length > 0 && cap.deliverables.map((del) => (
                       <span key={del} className="nx-v2-chip">
                         ✓ {del}
                       </span>

@@ -302,16 +302,32 @@ export function ClientRequestsPage() {
   );
 }
 
-export function formatRequestStatus(status) {
-  const map = {
-    request_submitted: 'Submitted',
-    submitted: 'Submitted',
-    pending_for_approval: 'Under review',
-    pending_approval: 'Under review',
-    in_review: 'Under review',
-    seen: 'Seen',
-    approved: 'Approved',
-    rejected: 'Rejected',
-  };
-  return map[status] || status || 'Submitted';
+// Clients see plain progress words; admins see the detailed stage.
+const CLIENT_REQUEST_WORDS = {
+  request_submitted: 'Received',
+  submitted: 'Received',
+  pending_for_approval: 'In review',
+  pending_approval: 'In review',
+  in_review: 'In review',
+  under_review: 'In review',
+  seen: 'In review',
+  approved: 'Approved',
+  rejected: 'Declined',
+};
+
+const ADMIN_REQUEST_WORDS = {
+  request_submitted: 'New',
+  submitted: 'New',
+  pending_for_approval: 'Opened',
+  pending_approval: 'Opened',
+  in_review: 'Opened',
+  under_review: 'Opened',
+  seen: 'Seen',
+  approved: 'Approved',
+  rejected: 'Declined',
+};
+
+export function formatRequestStatus(status, audience = 'client') {
+  const words = audience === 'admin' ? ADMIN_REQUEST_WORDS : CLIENT_REQUEST_WORDS;
+  return words[status] || 'Received';
 }

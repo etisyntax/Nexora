@@ -308,7 +308,7 @@ export function AdminRequestsPage() {
                       <td>{r.profiles?.company_name || r.profiles?.full_name || '—'}</td>
                       <td className="nx-money">{r.estimated_budget != null ? formatNaira(r.estimated_budget) : '—'}</td>
                       <td>{r.preferred_deadline ? formatDate(r.preferred_deadline) : '—'}</td>
-                      <td><StatusPill status={r.status} label={formatRequestStatus(r.status)} /></td>
+                      <td><StatusPill status={r.status} label={formatRequestStatus(r.status, 'admin')} /></td>
                     </tr>
                   ))}
                 </tbody>
