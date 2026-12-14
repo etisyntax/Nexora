@@ -49,7 +49,9 @@ export function StatCard({ label, value, helper, money = false, tone }) {
   return (
     <Card className={`pt-stat ${toneClass}`}>
       <div className="pt-stat-label">{label}</div>
-      <div className={`pt-stat-value ${money ? 'is-money' : ''}`}>{value}</div>
+      <div className={`pt-stat-value ${money ? 'is-money' : ''}`}>
+        {money && typeof value === 'string' ? value.replace(/\.00$/, '') : value}
+      </div>
       {helper && <div className="pt-stat-helper">{helper}</div>}
     </Card>
   );

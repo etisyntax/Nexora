@@ -163,6 +163,8 @@ a.nx-user-chip:hover {
   justify-content: space-between;
   gap: 10px;
   min-height: 128px;
+  min-width: 0;
+  container-type: inline-size;
 }
 
 .pt-stat-label {
@@ -184,6 +186,15 @@ a.nx-user-chip:hover {
   font-weight: 600;
   font-size: 1.6rem;
   letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+
+/* Large amounts shrink to fit their card instead of spilling out. */
+@supports (font-size: 1cqi) {
+  .pt-stat-value.is-money { font-size: clamp(1rem, 11.5cqi, 1.6rem); }
+}
+@supports not (font-size: 1cqi) {
+  .pt-stat-value.is-money { white-space: normal; overflow-wrap: anywhere; }
 }
 
 .pt-stat-helper {
@@ -434,8 +445,11 @@ a.pt-list-item:hover .pt-list-title { color: var(--nx-accent-dark); }
   opacity: 0.7;
 }
 
-/* ---------- Phones ---------- */
+/* ---------- Phones and tablets ---------- */
 @media (max-width: 900px) {
+  /* The menu sits on top of the page here, so stack it above the content. */
+  .nx-dash-shell,
+  .nx-portal { flex-direction: column; }
   .nx-sidebar {
     width: 100%;
     min-width: 0;
@@ -740,7 +754,7 @@ a.pt-list-item:hover .pt-list-title { color: var(--nx-accent-dark); }
   .pt-stats > .pt-card-dark { grid-column: 1 / -1; }
 
   .pt-stat-value { font-size: 1.8rem; }
-  .pt-stat-value.is-money { font-size: 1.35rem; }
+  .pt-stat-value.is-money { font-size: 1.35rem; font-size: clamp(0.95rem, 11.5cqi, 1.35rem); }
 }
 
 @media (max-width: 900px) {
