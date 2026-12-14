@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Button } from '../../components/ui/Primitives';
 import { useStartProject } from '../../lib/useStartProject';
 import { supabase } from '../../lib/supabase';
 import { formatNaira } from '../../lib/formatters';
@@ -149,175 +148,151 @@ export function HomePage() {
     };
   }, []);
 
+  const featured = capabilities.find((c) => c.popular);
+  const others = capabilities.filter((c) => c !== featured);
+  const primaryTo = start.signedIn ? start.dashboardPath : '/register';
+  const primaryLabel = start.signedIn ? 'Go to my dashboard' : 'Create account';
+
   return (
-    <div className="nx-home-v2">
-      {/* 1. Clean Hero */}
-      <section className="nx-v2-hero" style={{ padding: '72px 0' }}>
-        <div className="nx-container">
-          <div className="nx-v2-hero-center" style={{ marginBottom: 0 }}>
-            <h1 className="nx-v2-title">
-              Custom software built around your business.
-            </h1>
-            <p className="nx-v2-lead">
-              Submit your project brief, get paired with a developer, and manage progress, files,
-              and Naira invoices from one portal.
+    <div className="hm">
+      <section className="hm-hero">
+        <div className="hm-wrap hm-hero-inner">
+          <h1 className="hm-title">
+            Custom software built around your <span>business.</span>
+          </h1>
+          <div className="hm-hero-foot">
+            <p className="hm-lead">
+              Submit your project brief, get paired with a developer, and manage progress, files, and Naira
+              invoices from one portal.
             </p>
-            <div className="nx-v2-actions">
+            <div className="hm-actions">
+              <Link to={primaryTo} className="hm-btn hm-btn-accent">{primaryLabel}</Link>
               {start.signedIn ? (
-                <>
-                  <Link to={start.dashboardPath}>
-                    <Button variant="accent">Go to my dashboard</Button>
-                  </Link>
-                  {start.isClient && (
-                    <Link to="/client/requests">
-                      <Button variant="dark-outline">New request</Button>
-                    </Link>
-                  )}
-                </>
+                start.isClient && (
+                  <Link to="/client/requests" className="hm-btn hm-btn-line">New request</Link>
+                )
               ) : (
-                <>
-                  <Link to="/register">
-                    <Button variant="accent">Create Client Account</Button>
-                  </Link>
-                  <Link to="/login">
-                    <Button variant="dark-outline">Sign In</Button>
-                  </Link>
-                </>
+                <Link to="/login" className="hm-btn hm-btn-line">Sign In</Link>
               )}
             </div>
           </div>
         </div>
       </section>
 
-      {/* 2. How It Works — Sequential Animated Flow */}
-      <section id="how-it-works" className="nx-container nx-section nx-stack-lg">
-        <div className="nx-v2-section-head">
-          <div>
-            <span className="nx-v2-kicker">How It Works</span>
-            <h2 className="nx-section-heading">Four steps from signup to launch</h2>
-          </div>
-        </div>
+      <div className="hm-wrap hm-shot-wrap">
+        <figure className="hm-shot hm-rise">
+          <img
+            src="/images/client-dashboard.webp"
+            width="2400"
+            height="1466"
+            alt="The Nexora client dashboard: outstanding balance, active projects with progress bars, invoices and recent activity"
+            loading="eager"
+          />
+        </figure>
+      </div>
 
-        <div className="nx-flow-track">
+      <section className="hm-wrap hm-section hm-steps-section" id="how-it-works">
+        <div className="hm-rise">
+          <span className="hm-kicker">How it works</span>
+          <h2 className="hm-h2">Four steps from signup to launch</h2>
+        </div>
+        <div className="hm-flow">
           {STEPS.map((item, index) => (
-            <div
-              key={item.step}
-              className="nx-flow-node"
-              style={{ '--step-index': index }}
-            >
-              <div className="nx-flow-head">
-                <span className="nx-flow-badge">{item.step}</span>
+            <Link key={item.step} to={stepHref(item.to)} className="hm-step hm-rise" style={{ '--i': index }}>
+              <div className="hm-step-head">
+                <span className="hm-badge">{item.step}</span>
                 {index < STEPS.length - 1 && (
-                  <div className="nx-flow-connector" aria-hidden="true">
-                    <span className="nx-flow-connector-fill" />
-                    <span className="nx-flow-arrow">→</span>
-                  </div>
+                  <span className="hm-conn" aria-hidden="true">
+                    <span className="hm-conn-fill" />
+                    <svg className="hm-conn-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="m9 6 6 6-6 6" /></svg>
+                  </span>
                 )}
               </div>
-
-              <article className="nx-flow-card">
-                <div>
-                  <h3 className="nx-v2-card-title">{item.title}</h3>
-                  <p className="nx-v2-card-body">{item.body}</p>
-                </div>
-                <Link to={stepHref(item.to)} className="nx-v2-step-cta">
-                  {stepLabel(item)} →
-                </Link>
-              </article>
-            </div>
+              <div className="hm-step-card">
+                <span className="hm-step-title">{item.title}</span>
+                <span className="hm-step-body">{item.body}</span>
+                <span className="hm-step-link">{stepLabel(item)} →</span>
+              </div>
+            </Link>
           ))}
         </div>
       </section>
 
-      {/* 3. What We Build */}
-      <section id="what-we-build" className="nx-surface-band">
-        <div className="nx-container nx-section">
-          <div className="nx-v2-split-layout">
-            <div className="nx-v2-split-aside">
-              <span className="nx-v2-kicker">What We Build</span>
-              <h2 className="nx-section-heading" style={{ marginBottom: 12 }}>
-                Clear Naira pricing before we start
-              </h2>
-              <p className="nx-muted" style={{ margin: 0 }}>
-                Fixed scopes, clear deliverables, and milestone billing in NGN.
-              </p>
-            </div>
-
-            <div className="nx-stack-md">
-              {capabilities.map((cap) => (
-                <article
-                  key={cap.title}
-                  className={`nx-v2-offer-card ${cap.popular ? 'is-popular' : ''}`}
-                >
-                  <div className="nx-row-between" style={{ marginBottom: 8 }}>
-                    <div className="nx-row" style={{ gap: 8 }}>
-                      <span className="nx-v2-offer-cat">{cap.category}</span>
-                      {cap.popular && <span className="nx-v2-popular-tag">Most Requested</span>}
+      <section className="hm-band">
+        <div className="hm-wrap hm-section hm-pricing">
+          <div className="hm-pricing-intro hm-rise">
+            <span className="hm-kicker">What we build</span>
+            <h2 className="hm-h2">Clear Naira pricing before we start</h2>
+            <p>Fixed scopes, clear deliverables, and milestone billing in NGN.</p>
+            <div><Link to="/services" className="hm-btn hm-btn-dark">All services</Link></div>
+          </div>
+          <div className="hm-cards">
+            {featured && (
+              <article className="hm-card hm-card-featured hm-rise">
+                <div className="hm-card-main">
+                  <div className="hm-card-tags">
+                    <span className="hm-card-cat">{featured.category}</span>
+                    <span className="hm-tag">Most Requested</span>
+                  </div>
+                  <h3>{featured.title}</h3>
+                  <p>{featured.description}</p>
+                  {featured.deliverables.length > 0 && (
+                    <div className="hm-chips">
+                      {featured.deliverables.map((d) => <span key={d}>{d}</span>)}
                     </div>
-                    <span className="nx-v2-offer-price">{cap.price}</span>
+                  )}
+                </div>
+                <span className="hm-price">{featured.price}</span>
+              </article>
+            )}
+            {others.map((cap) => (
+              <article key={cap.title} className="hm-card hm-rise">
+                <span className="hm-card-cat">{cap.category}</span>
+                <h3>{cap.title}</h3>
+                <p>{cap.description}</p>
+                {cap.deliverables.length > 0 && (
+                  <div className="hm-chips">
+                    {cap.deliverables.map((d) => <span key={d}>{d}</span>)}
                   </div>
-                  <h3 className="nx-card-title" style={{ fontSize: '1.15rem' }}>
-                    {cap.title}
-                  </h3>
-                  <p className="nx-muted" style={{ margin: '0 0 14px', fontSize: '0.94rem' }}>
-                    {cap.description}
-                  </p>
-                  <div className="nx-v2-chips">
-                    {cap.deliverables.length > 0 && cap.deliverables.map((del) => (
-                      <span key={del} className="nx-v2-chip">
-                        ✓ {del}
-                      </span>
-                    ))}
-                  </div>
-                </article>
-              ))}
-            </div>
+                )}
+                <span className="hm-price">{cap.price}</span>
+              </article>
+            ))}
           </div>
         </div>
       </section>
 
-      {/* 4. Why NEXORA */}
-      <section className="nx-container nx-section nx-stack-lg">
-        <div>
-          <span className="nx-v2-kicker">Why NEXORA</span>
-          <h2 className="nx-section-heading">Built for smooth client delivery</h2>
+      <section className="hm-wrap hm-section">
+        <div className="hm-rise">
+          <span className="hm-kicker">Why Nexora</span>
+          <h2 className="hm-h2">Built for smooth client delivery</h2>
         </div>
-
-        <div className="nx-grid-3">
+        <div className="hm-why">
           {WHY_NEXORA.map((item) => (
-            <div key={item.title} className="nx-v2-phase-card">
-              <div className="nx-v2-phase-tag">{item.tag}</div>
-              <h3 className="nx-card-title">{item.title}</h3>
-              <p className="nx-muted" style={{ margin: 0, fontSize: '0.92rem' }}>
-                {item.body}
-              </p>
+            <div key={item.title} className="hm-why-item hm-rise">
+              <span className="hm-why-tag">{item.tag}</span>
+              <h3>{item.title}</h3>
+              <p>{item.body}</p>
             </div>
           ))}
         </div>
       </section>
 
-      {/* 5. Closing CTA */}
-      <section className="nx-container" style={{ paddingTop: 8 }}>
-        <div className="nx-cta-banner">
-          <div className="nx-row-between">
-            <div style={{ maxWidth: 520 }}>
-              <h2 style={{ margin: '0 0 8px', fontSize: '1.55rem', color: 'var(--nx-text-on-dark)' }}>
-                Ready to build?
-              </h2>
-              <p style={{ margin: 0, color: 'var(--nx-text-on-dark-muted)', fontSize: '0.95rem' }}>
-                {start.signedIn
-                  ? 'Send a new brief from your portal and the team will pick it up.'
-                  : 'Create a client account, upload your brief, and let our team handle the build.'}
-              </p>
-            </div>
-            <div className="nx-row" style={{ flexWrap: 'wrap' }}>
-              <Link to={start.signedIn ? start.to : '/register'}>
-                <Button variant="accent">{start.signedIn ? start.label : 'Create Client Account'}</Button>
-              </Link>
-              <Link to="/contact">
-                <Button variant="dark-outline">Contact Us</Button>
-              </Link>
-            </div>
+      <section className="hm-wrap hm-cta-section">
+        <div className="hm-cta hm-rise">
+          <div>
+            <h2>Ready to build?</h2>
+            <p>
+              {start.signedIn
+                ? 'Send a new brief from your portal and the team will pick it up.'
+                : 'Create an account, upload your brief, and let our team handle the build.'}
+            </p>
+          </div>
+          <div className="hm-actions">
+            <Link to={start.signedIn ? start.to : '/register'} className="hm-btn hm-btn-accent">
+              {start.signedIn ? start.label : 'Create account'}
+            </Link>
+            <Link to="/contact" className="hm-btn hm-btn-line">Contact Us</Link>
           </div>
         </div>
       </section>

@@ -88,7 +88,7 @@ export function LoginPage() {
       </form>
 
       <p className="au-foot">
-        New to Nexora? <Link to="/register">Create a client account</Link>
+        New to Nexora? <Link to="/register">Create an account</Link>
       </p>
     </div>
   );
