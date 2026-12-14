@@ -7,9 +7,11 @@ import { ProjectSidePanel } from '../../components/project/ProjectSidePanel';
 import { ProjectTimeline } from '../../components/project/ProjectTimeline';
 import { useAuth } from '../../context/AuthContext';
 import { supabase } from '../../lib/supabase';
+import { futureDateProblem, latestISO, todayISO } from '../../lib/dates';
 import { formatDate, formatNaira } from '../../lib/formatters';
 import { describeUpdate } from '../../lib/deliverables';
 import { fetchFlags, flagReasonLabel, flagsAsNoteItems, handleFlag } from '../../lib/flags';
+import { useConfirm } from '../../components/ui/useConfirm';
 
 const STATUS_OPTIONS = [
   { value: 'approved', label: 'Approved, not started' },
@@ -29,6 +31,7 @@ function daysLeft(deadline) {
 }
 
 export function AdminProjectDetailPage() {
+  const [confirm, confirmDialog] = useConfirm();
   const { id } = useParams();
   const { user, profile } = useAuth();
   const [project, setProject] = useState(null);
@@ -115,10 +118,17 @@ export function AdminProjectDetailPage() {
   };
 
   const handleSave = async () => {
-    if (!project || !user?.id) return;
-    setSaving(true);
+    if (!project || !user?.id || saving) return;
     setErrorMsg('');
     setFeedback('');
+    // An old deadline can stay as it is; a new one must be a real future date.
+    const originalDeadline = project.deadline ? String(project.deadline).slice(0, 10) : '';
+    const dateIssue = deadline !== originalDeadline ? futureDateProblem(deadline, 'Deadline') : '';
+    if (dateIssue) {
+      setErrorMsg(dateIssue);
+      return;
+    }
+    setSaving(true);
 
     const changes = {
       assigned_employee_id: devId || null,
@@ -153,6 +163,14 @@ export function AdminProjectDetailPage() {
 
   const handleArchive = async () => {
     const next = !project.is_archived;
+    if (next) {
+      const ok = await confirm({
+        title: `Archive "${project.title}"?`,
+        body: 'It leaves the active lists. You can restore it any time.',
+        confirmLabel: 'Archive',
+      });
+      if (!ok) return;
+    }
     const { error } = await supabase
       .from('projects')
       .update({ is_archived: next, archived_at: next ? new Date().toISOString() : null })
@@ -225,6 +243,7 @@ export function AdminProjectDetailPage() {
 
   return (
     <div className="nx-stack-lg">
+      {confirmDialog}
       <PageHeader
         crumb={<><Link to="/admin/projects">All projects</Link> / {project.title}</>}
         title={
@@ -392,7 +411,7 @@ export function AdminProjectDetailPage() {
             </div>
             <div className="nx-field">
               <label className="nx-label" htmlFor="adm-deadline">Deadline</label>
-              <input id="adm-deadline" type="date" className="nx-input" value={deadline} onChange={(e) => setDeadline(e.target.value)} />
+              <input id="adm-deadline" type="date" className="nx-input" min={todayISO()} max={latestISO()} value={deadline} onChange={(e) => setDeadline(e.target.value)} />
             </div>
             <Button disabled={!dirty || saving} onClick={handleSave}>{saving ? 'Saving...' : 'Save changes'}</Button>
           </Card>

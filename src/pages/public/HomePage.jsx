@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Button } from '../../components/ui/Primitives';
-import { useAuth } from '../../context/AuthContext';
+import { useStartProject } from '../../lib/useStartProject';
 import { supabase } from '../../lib/supabase';
 import { formatNaira } from '../../lib/formatters';
 
@@ -123,9 +123,15 @@ function toCapability(service) {
 }
 
 export function HomePage() {
-  const { isAuthenticated } = useAuth();
-  // Portal links only work for signed-in clients; visitors go to sign up instead.
-  const stepHref = (to) => (!isAuthenticated && to.startsWith('/client') ? '/register' : to);
+  const start = useStartProject();
+  // Client portal links: visitors sign up first, team members go to their own dashboard.
+  const stepHref = (to) => {
+    if (to === '/register') return start.signedIn ? start.dashboardPath : to;
+    if (!to.startsWith('/client')) return to;
+    if (!start.signedIn) return '/register';
+    return start.isClient ? to : start.dashboardPath;
+  };
+  const stepLabel = (item) => (item.to === '/register' && start.signedIn ? 'Your dashboard' : item.linkLabel);
   const [capabilities, setCapabilities] = useState(CAPABILITIES);
 
   useEffect(() => {
@@ -157,12 +163,27 @@ export function HomePage() {
               and Naira invoices from one portal.
             </p>
             <div className="nx-v2-actions">
-              <Link to="/register">
-                <Button variant="accent">Create Client Account</Button>
-              </Link>
-              <Link to="/login">
-                <Button variant="dark-outline">Sign In</Button>
-              </Link>
+              {start.signedIn ? (
+                <>
+                  <Link to={start.dashboardPath}>
+                    <Button variant="accent">Go to my dashboard</Button>
+                  </Link>
+                  {start.isClient && (
+                    <Link to="/client/requests">
+                      <Button variant="dark-outline">New request</Button>
+                    </Link>
+                  )}
+                </>
+              ) : (
+                <>
+                  <Link to="/register">
+                    <Button variant="accent">Create Client Account</Button>
+                  </Link>
+                  <Link to="/login">
+                    <Button variant="dark-outline">Sign In</Button>
+                  </Link>
+                </>
+              )}
             </div>
           </div>
         </div>
@@ -200,7 +221,7 @@ export function HomePage() {
                   <p className="nx-v2-card-body">{item.body}</p>
                 </div>
                 <Link to={stepHref(item.to)} className="nx-v2-step-cta">
-                  {item.linkLabel} →
+                  {stepLabel(item)} →
                 </Link>
               </article>
             </div>
@@ -284,12 +305,14 @@ export function HomePage() {
                 Ready to build?
               </h2>
               <p style={{ margin: 0, color: 'var(--nx-text-on-dark-muted)', fontSize: '0.95rem' }}>
-                Create a client account, upload your brief, and let our team handle the build.
+                {start.signedIn
+                  ? 'Send a new brief from your portal and the team will pick it up.'
+                  : 'Create a client account, upload your brief, and let our team handle the build.'}
               </p>
             </div>
             <div className="nx-row" style={{ flexWrap: 'wrap' }}>
-              <Link to="/register">
-                <Button variant="accent">Create Client Account</Button>
+              <Link to={start.signedIn ? start.to : '/register'}>
+                <Button variant="accent">{start.signedIn ? start.label : 'Create Client Account'}</Button>
               </Link>
               <Link to="/contact">
                 <Button variant="dark-outline">Contact Us</Button>

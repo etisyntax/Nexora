@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { useStartProject } from '../../lib/useStartProject';
 
 // Phases only, no dates: every project gets its own timeline in the written scope.
 const PHASES = [
@@ -41,6 +42,7 @@ const PRINCIPLES = [
 const STACK = ['React', 'Vite', 'Supabase', 'PostgreSQL', 'Vercel'];
 
 export function AboutPage() {
+  const start = useStartProject();
   return (
     <div>
       <section className="pb-dark">
@@ -95,7 +97,7 @@ export function AboutPage() {
               ))}
             </div>
           </div>
-          <Link to="/register" className="pb-btn pb-btn-accent">Start a project</Link>
+          <Link to={start.to} className="pb-btn pb-btn-accent">{start.label}</Link>
         </div>
       </section>
     </div>

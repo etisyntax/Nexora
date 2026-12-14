@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { PasswordInput } from '../components/ui/PasswordInput';
+import { PasswordRules } from '../components/ui/PasswordRules';
+import { passwordProblem } from '../lib/password';
 import { supabase } from '../lib/supabase';
 
 /**
@@ -44,11 +46,7 @@ export function ResetPasswordPage() {
     return () => subscription.unsubscribe();
   }, []);
 
-  const passwordProblem = () => {
-    if (newPassword.length < 6) return 'Password must be at least 6 characters.';
-    if (newPassword !== confirmPassword) return 'Passwords do not match.';
-    return '';
-  };
+  const newPasswordProblem = () => passwordProblem(newPassword, confirmPassword);
 
   const finish = () => {
     setSuccessMsg('Password updated. Taking you in...');
@@ -76,7 +74,7 @@ export function ResetPasswordPage() {
     e.preventDefault();
     setErrorMsg('');
 
-    const problem = passwordProblem();
+    const problem = newPasswordProblem();
     if (problem) {
       setErrorMsg(problem);
       return;
@@ -109,7 +107,7 @@ export function ResetPasswordPage() {
     e.preventDefault();
     setErrorMsg('');
 
-    const problem = passwordProblem();
+    const problem = newPasswordProblem();
     if (problem) {
       setErrorMsg(problem);
       return;
@@ -130,11 +128,12 @@ export function ResetPasswordPage() {
     <>
       <div className="au-field">
         <label htmlFor="reset-new">New password</label>
-        <PasswordInput id="reset-new" autoComplete="new-password" minLength={6} value={newPassword} onChange={(e) => setNewPassword(e.target.value)} />
+        <PasswordInput id="reset-new" autoComplete="new-password" minLength={8} required aria-describedby="reset-new-rules" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} />
+        <PasswordRules id="reset-new-rules" value={newPassword} />
       </div>
       <div className="au-field">
         <label htmlFor="reset-confirm">Confirm new password</label>
-        <PasswordInput id="reset-confirm" autoComplete="new-password" minLength={6} value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} />
+        <PasswordInput id="reset-confirm" autoComplete="new-password" minLength={8} required value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} />
       </div>
     </>
   );

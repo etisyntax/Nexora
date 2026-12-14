@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Button } from '../ui/Primitives';
 import { supabase } from '../../lib/supabase';
+import { useConfirm } from '../ui/useConfirm';
 import {
   HANDOVER_CHECKLISTS,
   HANDOVER_FIELDS,
@@ -26,6 +27,7 @@ function sizeLabel(bytes = 0) {
  * moves the project to "under review by client".
  */
 export function HandoverForm({ project, user, onSent, compact = false }) {
+  const [confirm, confirmDialog] = useConfirm();
   const serviceTitle = project?.services?.title || '';
   const [kind, setKind] = useState(() => getServiceHandoverKind(serviceTitle));
   const [values, setValues] = useState({});
@@ -51,7 +53,13 @@ export function HandoverForm({ project, user, onSent, compact = false }) {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!project || !user?.id || !hasContent) return;
+    if (!project || !user?.id || !hasContent || sending) return;
+    const ok = await confirm({
+      title: 'Send this handover to the client?',
+      body: 'The client will be asked to review it and approve the work or request changes.',
+      confirmLabel: 'Send handover',
+    });
+    if (!ok) return;
     setSending(true);
     setError('');
 
@@ -118,6 +126,7 @@ export function HandoverForm({ project, user, onSent, compact = false }) {
 
   return (
     <form className="nx-stack-md pt-dark-form" onSubmit={handleSubmit}>
+      {confirmDialog}
       <div>
         <span className="nx-label" id="handover-kind-label" style={{ display: 'block', marginBottom: 8 }}>
           Handover type {!compact && <span className="nx-small" style={{ fontWeight: 400 }}>· change it if the guess is wrong</span>}

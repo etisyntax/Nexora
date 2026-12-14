@@ -5,6 +5,7 @@ import { useAuth } from '../../context/AuthContext';
 import { supabase } from '../../lib/supabase';
 import { formatDate, formatNaira } from '../../lib/formatters';
 import { formatRequestStatus } from '../client/ClientRequestsPage';
+import { useConfirm } from '../../components/ui/useConfirm';
 
 const GROUPS = [
   { key: 'new', label: 'New', statuses: ['request_submitted', 'submitted', 'pending_for_approval', 'under_review'] },
@@ -22,6 +23,7 @@ function sentAgo(date) {
 }
 
 export function AdminRequestsPage() {
+  const [confirm, confirmDialog] = useConfirm();
   const { user } = useAuth();
   const [searchParams] = useSearchParams();
   const [requests, setRequests] = useState([]);
@@ -166,7 +168,16 @@ export function AdminRequestsPage() {
   };
 
   const handleApprove = async () => {
-    if (!selected || !user?.id) return;
+    if (!selected || !user?.id || busy) return;
+    const dev = employees.find((e) => e.id === assignedEmployeeId);
+    const ok = await confirm({
+      title: 'Approve and create this project?',
+      body: dev
+        ? `"${selected.title}" becomes a live project assigned to ${dev.full_name}.`
+        : `"${selected.title}" becomes a live project with no developer yet. You can assign one later.`,
+      confirmLabel: 'Approve',
+    });
+    if (!ok) return;
     setBusy(true);
     setErrorMsg('');
     const budgetVal = agreedBudget !== '' ? Number(agreedBudget) : null;
@@ -218,7 +229,14 @@ export function AdminRequestsPage() {
   };
 
   const handleReject = async () => {
-    if (!selected || !user?.id) return;
+    if (!selected || !user?.id || busy) return;
+    const ok = await confirm({
+      title: 'Decline this request?',
+      body: 'The client will see it as declined, with your note if you added one.',
+      confirmLabel: 'Decline request',
+      tone: 'danger',
+    });
+    if (!ok) return;
     setBusy(true);
     setErrorMsg('');
     const { error } = await supabase
@@ -247,6 +265,7 @@ export function AdminRequestsPage() {
 
   return (
     <div className="nx-stack-lg">
+      {confirmDialog}
       <PageHeader
         title="Project requests"
         description="Review briefs, agree a budget and assign a developer."

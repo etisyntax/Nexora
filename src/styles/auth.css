@@ -302,3 +302,30 @@
   .au-title { font-size: 1.8rem; }
   .au-pair { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Live password checklist (sign up, reset, profile) */
+.pw-rules {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 12px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.8rem;
+  color: var(--nx-text-muted);
+}
+
+.pw-rules li { display: flex; align-items: center; gap: 6px; }
+.pw-rules li.is-ok { color: var(--nx-success-text); }
+
+.pw-tick {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  flex: none;
+  border-radius: 50%;
+  border: 1.5px solid currentColor;
+}
+
+.pw-rules li.is-ok .pw-tick { background: var(--nx-success-text); border-color: var(--nx-success-text); color: #fff; }

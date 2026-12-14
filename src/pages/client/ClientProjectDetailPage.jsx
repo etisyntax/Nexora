@@ -7,10 +7,12 @@ import { useAuth } from '../../context/AuthContext';
 import { supabase } from '../../lib/supabase';
 import { formatDate } from '../../lib/formatters';
 import { describeUpdate, encodeChangeRequest } from '../../lib/deliverables';
+import { useConfirm } from '../../components/ui/useConfirm';
 
 const EVENT_TONES = { handover: 'review', changes: 'danger', completed: 'success' };
 
 export function ClientProjectDetailPage() {
+  const [confirm, confirmDialog] = useConfirm();
   const { id } = useParams();
   const { user, profile } = useAuth();
   const [project, setProject] = useState(null);
@@ -93,7 +95,13 @@ export function ClientProjectDetailPage() {
   };
 
   const handleApproveWork = async () => {
-    if (!user?.id || !project || project.status === 'completed') return;
+    if (!user?.id || !project || project.status === 'completed' || approving) return;
+    const ok = await confirm({
+      title: 'Approve this work?',
+      body: 'This marks the project as complete. Ask for changes instead if anything still needs fixing.',
+      confirmLabel: 'Approve work',
+    });
+    if (!ok) return;
     setApproving(true);
     setErrorMsg('');
     setFeedback('');
@@ -195,6 +203,7 @@ export function ClientProjectDetailPage() {
 
   return (
     <div className="nx-stack-lg">
+      {confirmDialog}
       <PageHeader
         crumb={<><Link to="/client/projects">My projects</Link> / {project.title}</>}
         title={

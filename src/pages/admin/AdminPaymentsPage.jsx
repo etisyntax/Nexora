@@ -3,6 +3,7 @@ import { Button, PageHeader, StatCard, StatusPill } from '../../components/ui/Pr
 import { useAuth } from '../../context/AuthContext';
 import { supabase } from '../../lib/supabase';
 import { formatDate, formatNaira } from '../../lib/formatters';
+import { useConfirm } from '../../components/ui/useConfirm';
 
 const METHOD_LABELS = { bank_transfer: 'Bank transfer', card: 'Card', other: 'Other' };
 const STATUS_LABELS = { pending: 'Waiting', successful: 'Confirmed', failed: 'Rejected', refunded: 'Refunded' };
@@ -19,10 +20,10 @@ function stamp(date) {
 }
 
 export function AdminPaymentsPage() {
+  const [confirm, confirmDialog] = useConfirm();
   const { user } = useAuth();
   const [payments, setPayments] = useState([]);
   const [busyId, setBusyId] = useState(null);
-  const [confirmRefund, setConfirmRefund] = useState(null);
   const [errorMsg, setErrorMsg] = useState('');
 
   const loadPayments = useCallback(async () => {
@@ -57,14 +58,33 @@ export function AdminPaymentsPage() {
     await loadPayments();
   };
 
-  const handleConfirm = (id) => {
+  const handleConfirm = async (p) => {
+    const ok = await confirm({
+      title: `Confirm ${formatNaira(p.amount)} received?`,
+      body: 'Only confirm after you see this money in the bank account. The invoice will update for the client.',
+      confirmLabel: 'Yes, received',
+    });
+    if (!ok) return;
     const now = new Date().toISOString();
-    run(id, { status: 'successful', paid_at: now, verified_at: now, verified_by: user?.id || null });
+    run(p.id, { status: 'successful', paid_at: now, verified_at: now, verified_by: user?.id || null });
   };
-  const handleReject = (id) => run(id, { status: 'failed' });
+  const handleReject = async (p) => {
+    const ok = await confirm({
+      title: 'Reject this payment?',
+      body: `Use this when ${formatNaira(p.amount)} did not arrive. The client will see it as rejected.`,
+      confirmLabel: 'Reject payment',
+      tone: 'danger',
+    });
+    if (ok) run(p.id, { status: 'failed' });
+  };
   const handleRefund = async (p) => {
-    setConfirmRefund(null);
-    await run(p.id, { status: 'refunded', refunded_amount: p.amount });
+    const ok = await confirm({
+      title: `Refund ${formatNaira(p.amount)}?`,
+      body: `Record this only after the money has been sent back to ${who(p)}. This cannot be undone here.`,
+      confirmLabel: 'Record refund',
+      tone: 'danger',
+    });
+    if (ok) await run(p.id, { status: 'refunded', refunded_amount: p.amount });
   };
 
   const pending = payments.filter((p) => p.status === 'pending');
@@ -77,6 +97,7 @@ export function AdminPaymentsPage() {
 
   return (
     <div className="nx-stack-lg">
+      {confirmDialog}
       <PageHeader title="Payments" description="Check transfers against your bank before confirming." />
 
       <div className="nx-grid-3">
@@ -104,8 +125,8 @@ export function AdminPaymentsPage() {
                 <div><span>Reference</span><strong className="nx-ref">{p.reference || 'None'}</strong></div>
               </div>
               <div className="nx-row" style={{ flexWrap: 'wrap' }}>
-                <Button variant="primary" disabled={busyId === p.id} onClick={() => handleConfirm(p.id)}>Confirm received</Button>
-                <Button variant="ghost" className="ad-danger-text" disabled={busyId === p.id} onClick={() => handleReject(p.id)}>Reject</Button>
+                <Button variant="primary" disabled={busyId === p.id} onClick={() => handleConfirm(p)}>Confirm received</Button>
+                <Button variant="ghost" className="ad-danger-text" disabled={busyId === p.id} onClick={() => handleReject(p)}>Reject</Button>
               </div>
             </article>
           ))}
@@ -140,15 +161,11 @@ export function AdminPaymentsPage() {
                     <td>{formatDate(p.verified_at || p.paid_at || p.created_at)}</td>
                     <td><StatusPill status={p.status} label={STATUS_LABELS[p.status]} /></td>
                     <td>
-                      {p.status === 'successful' &&
-                        (confirmRefund === p.id ? (
-                          <span className="nx-row">
-                            <Button size="sm" variant="danger" disabled={busyId === p.id} onClick={() => handleRefund(p)}>Yes, refund</Button>
-                            <Button size="sm" variant="ghost" onClick={() => setConfirmRefund(null)}>Cancel</Button>
-                          </span>
-                        ) : (
-                          <Button size="sm" variant="ghost" onClick={() => setConfirmRefund(p.id)}>Refund</Button>
-                        ))}
+                      {p.status === 'successful' && (
+                        <button type="button" className="nx-link-action" disabled={busyId === p.id} onClick={() => handleRefund(p)}>
+                          Refund
+                        </button>
+                      )}
                     </td>
                   </tr>
                 ))}

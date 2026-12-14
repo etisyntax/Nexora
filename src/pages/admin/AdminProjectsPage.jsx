@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Button, PageHeader, Progress, StatusPill } from '../../components/ui/Primitives';
 import { supabase } from '../../lib/supabase';
 import { formatDate } from '../../lib/formatters';
+import { useConfirm } from '../../components/ui/useConfirm';
 
 const TABS = [
   { key: 'active', label: 'Active', test: (p) => !p.is_archived && p.status !== 'completed' },
@@ -11,6 +12,7 @@ const TABS = [
 ];
 
 export function AdminProjectsPage() {
+  const [confirm, confirmDialog] = useConfirm();
   const [projects, setProjects] = useState([]);
   const [tab, setTab] = useState('active');
   const [developer, setDeveloper] = useState('');
@@ -33,6 +35,14 @@ export function AdminProjectsPage() {
 
   const handleArchive = async (project) => {
     const next = !project.is_archived;
+    if (next) {
+      const ok = await confirm({
+        title: `Archive "${project.title}"?`,
+        body: 'It leaves the active lists. You can restore it from the Archived tab.',
+        confirmLabel: 'Archive',
+      });
+      if (!ok) return;
+    }
     await supabase
       .from('projects')
       .update({ is_archived: next, archived_at: next ? new Date().toISOString() : null })
@@ -55,6 +65,7 @@ export function AdminProjectsPage() {
 
   return (
     <div className="nx-stack-lg">
+      {confirmDialog}
       <PageHeader title="All projects" description="Every build across clients and developers." />
 
       <div className="ad-filters">

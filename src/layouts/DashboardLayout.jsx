@@ -148,8 +148,15 @@ export function DashboardLayout({ portalTitle, navItems }) {
           className="nx-stack-sm nx-sidebar-foot"
           style={{ borderTop: '1px solid rgba(255,255,255,0.1)', paddingTop: 14 }}
         >
-          <Link to="/" className="nx-side-link" style={{ fontSize: '0.86rem' }}>
-            <span>Public website</span>
+          <Link to="/" className="nx-side-link" title="Open the public website">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ flexShrink: 0, opacity: 0.9 }}>
+              <circle cx="12" cy="12" r="10" />
+              <path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
+            </svg>
+            <span style={{ flex: 1 }}>Public website</span>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ flexShrink: 0, opacity: 0.6 }}>
+              <path d="M7 17 17 7M8 7h9v9" />
+            </svg>
           </Link>
 
           <button type="button" onClick={handleSignOut} className="nx-signout-btn">

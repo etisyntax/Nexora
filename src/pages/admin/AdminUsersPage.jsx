@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Button, Card, PageHeader } from '../../components/ui/Primitives';
 import { useAuth } from '../../context/AuthContext';
 import { supabase } from '../../lib/supabase';
+import { useConfirm } from '../../components/ui/useConfirm';
 
 const ROLE_LABELS = { client: 'Client', employee: 'Developer', admin: 'Admin' };
 const ROLE_TABS = [
@@ -23,6 +24,7 @@ function initialsOf(name = '') {
 }
 
 export function AdminUsersPage() {
+  const [confirm, confirmDialog] = useConfirm();
   const { user } = useAuth();
   const [users, setUsers] = useState([]);
   const [allowlist, setAllowlist] = useState([]);
@@ -85,6 +87,13 @@ export function AdminUsersPage() {
   };
 
   const handleRemove = async (entry) => {
+    const ok = await confirm({
+      title: `Remove ${entry.email}?`,
+      body: 'If they have not signed up yet, they will join as a client instead of a developer.',
+      confirmLabel: 'Remove',
+      tone: 'danger',
+    });
+    if (!ok) return;
     clear();
     const { error } = await supabase.from('employee_allowlist').delete().eq('id', entry.id);
     if (error) {
@@ -96,6 +105,15 @@ export function AdminUsersPage() {
   };
 
   const handleToggleActive = async (u) => {
+    if (u.is_active) {
+      const ok = await confirm({
+        title: `Deactivate ${u.full_name || u.email}?`,
+        body: 'They will be signed out of the portal and cannot sign in until you activate them again.',
+        confirmLabel: 'Deactivate',
+        tone: 'danger',
+      });
+      if (!ok) return;
+    }
     clear();
     setBusyId(u.id);
     const { error } = await supabase.from('profiles').update({ is_active: !u.is_active }).eq('id', u.id);
@@ -110,6 +128,12 @@ export function AdminUsersPage() {
   // A person who signed up before their email was approved still has the
   // client role; this moves them across.
   const handleMakeDeveloper = async (u) => {
+    const ok = await confirm({
+      title: `Make ${u.full_name || u.email} a developer?`,
+      body: 'They move from the client portal to the developer workspace next time they sign in.',
+      confirmLabel: 'Make developer',
+    });
+    if (!ok) return;
     clear();
     setBusyId(u.id);
     const { error } = await supabase.from('profiles').update({ role: 'employee' }).eq('id', u.id);
@@ -131,6 +155,7 @@ export function AdminUsersPage() {
 
   return (
     <div className="nx-stack-lg">
+      {confirmDialog}
       <PageHeader title="Users and roles" description="Approve developer emails and manage every account." />
 
       {errorMsg && <div className="nx-alert nx-alert-error">{errorMsg}</div>}

@@ -1,27 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { PasswordInput } from '../components/ui/PasswordInput';
+import { PasswordRules } from '../components/ui/PasswordRules';
+import { passwordProblem } from '../lib/password';
 import { useAuth } from '../context/AuthContext';
 import { getDashboardPathForRole } from '../lib/supabase';
-
-// Rough strength guide: length plus a mix of character types.
-function passwordStrength(value) {
-  if (!value) return 0;
-  let score = 0;
-  if (value.length >= 8) score += 1;
-  if (/[A-Z]/.test(value) && /[a-z]/.test(value)) score += 1;
-  if (/\d/.test(value)) score += 1;
-  if (/[^A-Za-z0-9]/.test(value)) score += 1;
-  return Math.max(score, 1);
-}
-
-const STRENGTH = [
-  null,
-  { label: 'Weak. Make it longer and mix in numbers.', color: 'var(--nx-error-text)' },
-  { label: 'Fair. Add numbers or symbols.', color: 'var(--nx-warning-text)' },
-  { label: 'Good. A symbol would make it strong.', color: 'var(--nx-success-text)' },
-  { label: 'Strong.', color: 'var(--nx-success-text)' },
-];
 
 export function RegisterPage() {
   const { signUp, isAuthenticated, isActive, role, loading } = useAuth();
@@ -47,6 +30,12 @@ export function RegisterPage() {
     e.preventDefault();
     setErrorMsg('');
     setInfoMsg('');
+    if (submitting) return;
+    const problem = passwordProblem(password);
+    if (problem) {
+      setErrorMsg(problem);
+      return;
+    }
     setSubmitting(true);
 
     const { error, data } = await signUp({
@@ -69,8 +58,6 @@ export function RegisterPage() {
       setInfoMsg('Account created. Check your email to confirm it, then sign in.');
     }
   };
-
-  const strength = passwordStrength(password);
 
   return (
     <div className="au-stack au-stack-wide">
@@ -106,17 +93,8 @@ export function RegisterPage() {
 
         <div className="au-field">
           <label htmlFor="reg-password">Password</label>
-          <PasswordInput id="reg-password" autoComplete="new-password" minLength={6} value={password} onChange={(e) => setPassword(e.target.value)} />
-          {password && (
-            <>
-              <div className="au-meter" aria-hidden="true">
-                {[1, 2, 3, 4].map((n) => (
-                  <span key={n} style={n <= strength ? { background: STRENGTH[strength].color } : undefined} />
-                ))}
-              </div>
-              <small style={{ color: STRENGTH[strength].color, fontWeight: 500 }}>{STRENGTH[strength].label}</small>
-            </>
-          )}
+          <PasswordInput id="reg-password" autoComplete="new-password" minLength={8} required aria-describedby="reg-password-rules" value={password} onChange={(e) => { setPassword(e.target.value); setErrorMsg(''); }} />
+          <PasswordRules id="reg-password-rules" value={password} />
         </div>
 
         <button type="submit" className="au-submit" disabled={submitting}>

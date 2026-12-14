@@ -4,7 +4,9 @@ import { Button, PageHeader, StatusPill } from '../../components/ui/Primitives';
 import { Wordmark } from '../../components/brand/Wordmark';
 import { useAuth } from '../../context/AuthContext';
 import { supabase } from '../../lib/supabase';
+import { futureDateProblem, latestISO, todayISO } from '../../lib/dates';
 import { formatDate, formatNaira } from '../../lib/formatters';
+import { useConfirm } from '../../components/ui/useConfirm';
 
 const TABS = [
   { key: 'all', label: 'All', test: () => true },
@@ -16,6 +18,7 @@ const TABS = [
 const emptyLine = () => ({ description: '', qty: '1', price: '' });
 
 export function AdminInvoicesPage() {
+  const [confirm, confirmDialog] = useConfirm();
   const { user } = useAuth();
   const [searchParams] = useSearchParams();
   const presetProject = searchParams.get('project') || '';
@@ -93,9 +96,14 @@ export function AdminInvoicesPage() {
 
   const handleCreate = async (e) => {
     e.preventDefault();
-    if (!user?.id || !clientId || !projectId || !dueDate) return;
+    if (!user?.id || !clientId || !projectId || !dueDate || creating) return;
     setErrorMsg('');
     setStatusMsg('');
+    const dateIssue = futureDateProblem(dueDate, 'Due date');
+    if (dateIssue) {
+      setErrorMsg(dateIssue);
+      return;
+    }
     if (total <= 0) {
       setErrorMsg('Add at least one line with a description and a price.');
       return;
@@ -124,6 +132,14 @@ export function AdminInvoicesPage() {
 
   const handleArchive = async (inv) => {
     const next = !inv.is_archived;
+    if (next) {
+      const ok = await confirm({
+        title: `Archive ${inv.invoice_number}?`,
+        body: 'It is hidden from the client and the main list. You can restore it from Archived.',
+        confirmLabel: 'Archive',
+      });
+      if (!ok) return;
+    }
     await supabase.from('invoices').update({ is_archived: next, archived_at: next ? new Date().toISOString() : null }).eq('id', inv.id);
     await loadData();
   };
@@ -135,6 +151,7 @@ export function AdminInvoicesPage() {
 
   return (
     <div className="nx-stack-lg">
+      {confirmDialog}
       <PageHeader
         title="Invoices"
         description="Bill milestones in Naira and track what is still owed."
@@ -242,7 +259,7 @@ export function AdminInvoicesPage() {
 
           <div className="nx-field" style={{ maxWidth: 240 }}>
             <label className="nx-label" htmlFor="inv-due">Due date</label>
-            <input id="inv-due" type="date" className="nx-input" value={dueDate} onChange={(e) => setDueDate(e.target.value)} required />
+            <input id="inv-due" type="date" className="nx-input" min={todayISO()} max={latestISO()} value={dueDate} onChange={(e) => setDueDate(e.target.value)} required />
           </div>
 
           <div className="ad-lines">

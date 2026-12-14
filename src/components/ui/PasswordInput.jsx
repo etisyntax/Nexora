@@ -1,7 +1,7 @@
 import { useState } from 'react';
 
 /** Password field with a show/hide button, used on the auth screens. */
-export function PasswordInput({ id, value, onChange, autoComplete, minLength, required = true }) {
+export function PasswordInput({ id, value, onChange, autoComplete, minLength, required = true, ...rest }) {
   const [visible, setVisible] = useState(false);
   return (
     <div className="au-pass">
@@ -14,6 +14,7 @@ export function PasswordInput({ id, value, onChange, autoComplete, minLength, re
         autoComplete={autoComplete}
         minLength={minLength}
         required={required}
+        {...rest}
       />
       <button
         type="button"

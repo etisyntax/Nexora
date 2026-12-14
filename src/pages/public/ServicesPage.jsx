@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { supabase } from '../../lib/supabase';
 import { formatNaira } from '../../lib/formatters';
+import { useStartProject } from '../../lib/useStartProject';
 
 const FALLBACK_SERVICES = [
   {
@@ -72,6 +73,7 @@ function isFeatured(service) {
 }
 
 export function ServicesPage() {
+  const start = useStartProject();
   const { isAuthenticated, role } = useAuth();
   const [services, setServices] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -167,7 +169,7 @@ export function ServicesPage() {
             ))}
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, marginTop: 48 }}>
-            <Link to="/register" className="pb-btn pb-btn-accent">Start a project</Link>
+            <Link to={start.to} className="pb-btn pb-btn-accent">{start.label}</Link>
             <Link to="/contact" className="pb-btn pb-btn-line">Ask a question</Link>
           </div>
         </div>

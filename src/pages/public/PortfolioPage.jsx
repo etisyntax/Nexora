@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
+import { useStartProject } from '../../lib/useStartProject';
 
 const FILTERS = ['All', 'Web', 'Portal', 'Mobile', 'Operations'];
 
 export function PortfolioPage() {
+  const start = useStartProject();
   const [filter, setFilter] = useState('All');
   const [items, setItems] = useState([]);
   const [testimonials, setTestimonials] = useState([]);
@@ -123,7 +125,7 @@ export function PortfolioPage() {
         <div className="pb-wrap">
           <div className="pb-strip">
             <h2 className="pb-h3" style={{ fontSize: '1.7rem' }}>Want yours on this page next?</h2>
-            <Link to="/register" className="pb-btn pb-btn-accent">Start a project</Link>
+            <Link to={start.to} className="pb-btn pb-btn-accent">{start.label}</Link>
           </div>
         </div>
       </section>

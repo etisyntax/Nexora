@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Button, Card, PageHeader } from '../../components/ui/Primitives';
 import { PasswordInput } from '../../components/ui/PasswordInput';
+import { PasswordRules } from '../../components/ui/PasswordRules';
+import { passwordProblem } from '../../lib/password';
 import { useAuth } from '../../context/AuthContext';
 import { supabase } from '../../lib/supabase';
 
@@ -82,12 +84,10 @@ export function ProfileSettingsPage() {
   const handlePasswordChange = async (e) => {
     e.preventDefault();
     setPwMsg({ type: '', text: '' });
-    if (newPassword.length < 6) {
-      setPwMsg({ type: 'error', text: 'Password must be at least 6 characters.' });
-      return;
-    }
-    if (newPassword !== confirmPassword) {
-      setPwMsg({ type: 'error', text: 'Passwords do not match.' });
+    if (pwSaving) return;
+    const problem = passwordProblem(newPassword, confirmPassword);
+    if (problem) {
+      setPwMsg({ type: 'error', text: problem });
       return;
     }
     setPwSaving(true);
@@ -173,11 +173,12 @@ export function ProfileSettingsPage() {
               <div className="pt-pair">
                 <div className="nx-field">
                   <label className="nx-label" htmlFor="prof-pw">New password</label>
-                  <PasswordInput id="prof-pw" autoComplete="new-password" minLength={6} value={newPassword} onChange={(e) => setNewPassword(e.target.value)} />
+                  <PasswordInput id="prof-pw" autoComplete="new-password" minLength={8} aria-describedby="prof-pw-rules" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} />
+                  {newPassword && <PasswordRules id="prof-pw-rules" value={newPassword} />}
                 </div>
                 <div className="nx-field">
                   <label className="nx-label" htmlFor="prof-pw2">Confirm new password</label>
-                  <PasswordInput id="prof-pw2" autoComplete="new-password" minLength={6} value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} />
+                  <PasswordInput id="prof-pw2" autoComplete="new-password" minLength={8} value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} />
                 </div>
               </div>
               <div>

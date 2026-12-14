@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { Button, Card, DataTable, FileDrop, PageHeader, StatusPill } from '../../components/ui/Primitives';
 import { useAuth } from '../../context/AuthContext';
 import { supabase } from '../../lib/supabase';
+import { futureDateProblem, latestISO, todayISO } from '../../lib/dates';
 
 export function ClientRequestsPage() {
   const { user } = useAuth();
@@ -73,9 +74,14 @@ export function ClientRequestsPage() {
 
   const handleCreate = async (e) => {
     e.preventDefault();
-    if (!user?.id || !serviceId) return;
+    if (!user?.id || !serviceId || submitting) return;
     setMsg('');
     setErrMsg('');
+    const dateIssue = futureDateProblem(deadline, 'Deadline');
+    if (dateIssue) {
+      setErrMsg(dateIssue);
+      return;
+    }
     setSubmitting(true);
 
     const { data: createdReq, error: reqErr } = await supabase
@@ -281,6 +287,8 @@ export function ClientRequestsPage() {
                   id="req-deadline"
                   type="date"
                   className="nx-input"
+                  min={todayISO()}
+                  max={latestISO()}
                   value={deadline}
                   onChange={(e) => setDeadline(e.target.value)}
                 />
